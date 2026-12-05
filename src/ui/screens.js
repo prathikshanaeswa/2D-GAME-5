@@ -76,7 +76,7 @@ function createPlaceholderScreen(onReturnToTitle) {
     createElement(
       "p",
       "screen-description",
-      "Move across the ground and jump between the stone, wood, and steel platforms.",
+      "Move across the larger world and jump between the stone, wood, and steel platforms.",
     ),
   );
   copy.append(createElement("span", "placeholder-tag", "Environment test"));

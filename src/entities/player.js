@@ -1,4 +1,4 @@
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, PLAYER_CONFIG } from "../config.js";
+import { LOGICAL_HEIGHT, PLAYER_CONFIG, WORLD_WIDTH } from "../config.js";
 import { getSolidSurfaces } from "../environment/world.js";
 
 const SOLID_SURFACES = Object.freeze(getSolidSurfaces());
@@ -112,7 +112,7 @@ export function createPlayer() {
     player.velocityY += PLAYER_CONFIG.gravity * delta;
 
     player.x += player.velocityX * delta;
-    player.x = Math.max(0, Math.min(LOGICAL_WIDTH - player.width, player.x));
+    player.x = Math.max(0, Math.min(WORLD_WIDTH - player.width, player.x));
 
     for (const surface of SOLID_SURFACES) {
       if (!overlapOnX(player, surface)) {

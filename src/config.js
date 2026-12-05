@@ -2,6 +2,7 @@ export const GAME_TITLE = "Silo-Chute Heliostat";
 
 export const LOGICAL_WIDTH = 960;
 export const LOGICAL_HEIGHT = 540;
+export const WORLD_WIDTH = 1920;
 
 export const GRID_CELL_SIZE = 30;
 export const GRID_COLUMNS = LOGICAL_WIDTH / GRID_CELL_SIZE;

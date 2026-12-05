@@ -36,13 +36,15 @@ export function worldToGrid(point) {
   };
 }
 
-export function drawGrid(context) {
+export function drawGrid(context, cameraX = 0) {
   context.save();
   context.lineWidth = 1;
   context.beginPath();
 
-  for (let column = 0; column <= GRID_COLUMNS; column += 1) {
-    const x = column * GRID_CELL_SIZE;
+  const firstColumn = Math.floor(cameraX / GRID_CELL_SIZE);
+  const lastColumn = firstColumn + Math.ceil(LOGICAL_WIDTH / GRID_CELL_SIZE) + 1;
+  for (let column = firstColumn; column <= lastColumn; column += 1) {
+    const x = column * GRID_CELL_SIZE - cameraX;
     context.moveTo(x, 0);
     context.lineTo(x, LOGICAL_HEIGHT);
   }
@@ -56,8 +58,8 @@ export function drawGrid(context) {
   context.stroke();
   context.beginPath();
 
-  for (let column = 0; column <= GRID_COLUMNS; column += 5) {
-    const x = column * GRID_CELL_SIZE;
+  for (let column = firstColumn; column <= lastColumn; column += 5) {
+    const x = column * GRID_CELL_SIZE - cameraX;
     context.moveTo(x, 0);
     context.lineTo(x, LOGICAL_HEIGHT);
   }

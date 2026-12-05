@@ -266,8 +266,11 @@ function drawFloorAndAtmosphere(context) {
   context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 }
 
-export function drawElevatorScene(context) {
-  drawBackground(context);
+export function drawElevatorScene(context, cameraX = 0) {
+  drawBackground(context, cameraX);
+
+  context.save();
+  context.translate(-cameraX, 0);
   drawBackWall(context);
   for (let index = 0; index < SILOS.length; index += 1) {
     drawSilo(context, SILOS[index], index);
@@ -290,4 +293,27 @@ export function drawElevatorScene(context) {
   drawHopper(context);
   drawGround(context);
   drawFloorAndAtmosphere(context);
+
+  context.save();
+  context.translate(960, 0);
+  for (let index = 0; index < SILOS.length; index += 1) {
+    drawSilo(context, SILOS[index], index);
+  }
+  drawSunOpeningAndBeam(context);
+  drawChute(context, [
+    { x: 218, y: 246 },
+    { x: 255, y: 246 },
+    { x: 456, y: 405 },
+    { x: 433, y: 420 },
+  ]);
+  drawChute(context, [
+    { x: 702, y: 245 },
+    { x: 739, y: 245 },
+    { x: 527, y: 420 },
+    { x: 504, y: 405 },
+  ]);
+  drawSupportBeams(context);
+  drawHopper(context);
+  context.restore();
+  context.restore();
 }
