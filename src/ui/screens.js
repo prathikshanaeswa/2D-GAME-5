@@ -76,10 +76,10 @@ function createPlaceholderScreen(onReturnToTitle) {
     createElement(
       "p",
       "screen-description",
-      "Move through the training bay and test the player movement system.",
+      "Move across the ground and jump between the stone, wood, and steel platforms.",
     ),
   );
-  copy.append(createElement("span", "placeholder-tag", "Movement test"));
+  copy.append(createElement("span", "placeholder-tag", "Environment test"));
 
   const action = createElement("div", "screen-action");
   action.append(

@@ -1,11 +1,7 @@
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, PLAYER_CONFIG } from "../config.js";
+import { getSolidSurfaces } from "../environment/world.js";
 
-const SOLID_SURFACES = Object.freeze([
-  { x: 0, y: 472, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT - 472 },
-  { x: 0, y: 293, width: 292, height: 16 },
-  { x: 286, y: 348, width: 394, height: 16 },
-  { x: 668, y: 301, width: 292, height: 16 },
-]);
+const SOLID_SURFACES = Object.freeze(getSolidSurfaces());
 
 function overlapOnX(player, surface) {
   return (

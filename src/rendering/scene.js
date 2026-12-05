@@ -1,4 +1,9 @@
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "../config.js";
+import {
+  drawBackground,
+  drawGround,
+  drawPlatforms,
+} from "../environment/world.js";
 
 const SILOS = [
   { x: 48, y: 145, width: 205, height: 325, grainLevel: 0.6 },
@@ -8,11 +13,11 @@ const SILOS = [
 
 function drawBackWall(context) {
   const wall = context.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
-  wall.addColorStop(0, "#171b19");
-  wall.addColorStop(0.58, "#34352e");
-  wall.addColorStop(1, "#473c2e");
+  wall.addColorStop(0, "rgb(23 27 25 / 0%)");
+  wall.addColorStop(0.58, "rgb(52 53 46 / 38%)");
+  wall.addColorStop(1, "rgb(71 60 46 / 72%)");
   context.fillStyle = wall;
-  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  context.fillRect(0, 280, LOGICAL_WIDTH, LOGICAL_HEIGHT - 280);
 
   context.fillStyle = "rgb(11 13 12 / 36%)";
   for (let x = 24; x < LOGICAL_WIDTH; x += 96) {
@@ -162,43 +167,6 @@ function drawChute(context, points) {
   context.stroke();
 }
 
-function drawPlatforms(context) {
-  const platforms = [
-    { x: 0, y: 293, width: 292 },
-    { x: 286, y: 348, width: 394 },
-    { x: 668, y: 301, width: 292 },
-  ];
-
-  for (const platform of platforms) {
-    const { x, y, width } = platform;
-    context.fillStyle = "rgb(12 14 13 / 43%)";
-    context.fillRect(x, y + 13, width, 15);
-    context.fillStyle = "#4a4b44";
-    context.fillRect(x, y, width, 9);
-    context.fillStyle = "#777363";
-    context.fillRect(x, y, width, 3);
-    context.fillStyle = "#272a26";
-    context.fillRect(x, y + 9, width, 5);
-
-    context.strokeStyle = "rgb(193 181 151 / 58%)";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(x + 8, y - 25);
-    context.lineTo(x + width - 8, y - 25);
-    context.moveTo(x + 8, y - 25);
-    context.lineTo(x + 8, y);
-    context.moveTo(x + width - 8, y - 25);
-    context.lineTo(x + width - 8, y);
-    context.stroke();
-
-    context.fillStyle = "#777363";
-    for (let postX = x + 8; postX < x + width - 8; postX += 58) {
-      context.fillRect(postX, y - 28, 3, 29);
-      context.fillRect(postX - 2, y - 2, 7, 3);
-    }
-  }
-}
-
 function drawSupportBeams(context) {
   const supports = [30, 260, 698, 930];
   for (const x of supports) {
@@ -269,17 +237,6 @@ function drawHopper(context) {
 }
 
 function drawFloorAndAtmosphere(context) {
-  const floor = context.createLinearGradient(0, 472, 0, LOGICAL_HEIGHT);
-  floor.addColorStop(0, "#504331");
-  floor.addColorStop(0.15, "#383329");
-  floor.addColorStop(1, "#24251f");
-  context.fillStyle = floor;
-  context.fillRect(0, 472, LOGICAL_WIDTH, LOGICAL_HEIGHT - 472);
-
-  context.fillStyle = "#1a1c19";
-  context.fillRect(0, 472, LOGICAL_WIDTH, 7);
-  context.fillStyle = "rgb(226 177 95 / 34%)";
-  context.fillRect(0, 479, LOGICAL_WIDTH, 2);
   context.strokeStyle = "rgb(198 178 140 / 16%)";
   context.lineWidth = 1;
   for (let x = 15; x < LOGICAL_WIDTH; x += 60) {
@@ -310,6 +267,7 @@ function drawFloorAndAtmosphere(context) {
 }
 
 export function drawElevatorScene(context) {
+  drawBackground(context);
   drawBackWall(context);
   for (let index = 0; index < SILOS.length; index += 1) {
     drawSilo(context, SILOS[index], index);
@@ -330,5 +288,6 @@ export function drawElevatorScene(context) {
   drawPlatforms(context);
   drawSupportBeams(context);
   drawHopper(context);
+  drawGround(context);
   drawFloorAndAtmosphere(context);
 }

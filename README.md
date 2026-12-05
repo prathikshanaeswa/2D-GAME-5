@@ -29,5 +29,6 @@ No package manager, framework, or external runtime dependency is required.
 - Start button transitions to the playable movement training screen.
 - Player movement uses A/D or arrow keys, with Space for jumping.
 - Player animations include idle, running, facing direction, and jump poses.
+- Environment includes a grass-and-soil ground, stone and wooden platforms, steel ledges, hills, clouds, and trees.
 
 See [PHASE_01_DOCUMENTATION.md](./PHASE_01_DOCUMENTATION.md) for the architecture and planned development roadmap.
