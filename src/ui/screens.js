@@ -1,4 +1,5 @@
 import { GAME_STATES } from "../config.js";
+import { LEVELS } from "../core/levelData.js";
 
 function createElement(tagName, className, text) {
   const element = document.createElement(tagName);
@@ -26,7 +27,67 @@ function createControlItem(label, keys) {
   return item;
 }
 
-function createTitleScreen(onStart) {
+function createLevelSelectScreen({
+  progress,
+  onSelectLevel,
+  onReturnToTitle,
+}) {
+  const section = createElement("div", "level-select-card");
+  section.setAttribute("aria-label", "Level selection");
+
+  const header = createElement("div", "level-select-header");
+  header.append(
+    createElement("p", "eyebrow", "Campaign map"),
+    createElement("h1", "screen-title", "Select a level"),
+  );
+  section.append(header);
+
+  const grid = createElement("div", "level-grid");
+  for (const level of LEVELS) {
+    const unlocked = level.id <= progress.highestUnlockedLevel;
+    const completed = progress.completedLevelIds.includes(level.id);
+    const card = createElement("button", "level-card");
+    card.type = "button";
+    card.disabled = !unlocked;
+    card.setAttribute(
+      "aria-label",
+      `Level ${level.id}: ${level.name}${unlocked ? "" : ", locked"}${completed ? ", completed" : ""}`,
+    );
+
+    card.append(
+      createElement("span", "level-card-number", `L${level.id}`),
+      createElement("span", "level-card-name", level.name),
+    );
+
+    const status = completed
+      ? `Completed${progress.bestScores[level.id] !== undefined ? ` · Best ${progress.bestScores[level.id]}` : ""}`
+      : unlocked
+        ? "Unlocked"
+        : "Locked";
+    card.append(createElement("span", "level-card-status", status));
+
+    if (unlocked) {
+      card.addEventListener("click", () => onSelectLevel(level.id));
+    }
+    grid.append(card);
+  }
+  section.append(grid);
+
+  const footer = createElement("div", "level-select-footer");
+  footer.append(
+    createButton("Back to title", "button--secondary", onReturnToTitle),
+  );
+  section.append(footer);
+  return section;
+}
+
+function createTitleScreen({
+  onStart,
+  onContinue,
+  onOpenLevelSelect,
+  onResetProgress,
+  hasSavedProgress,
+}) {
   const section = createElement("div", "screen-card");
   section.setAttribute("aria-labelledby", "screen-title");
 
@@ -56,6 +117,11 @@ function createTitleScreen(onStart) {
 
   const action = createElement("div", "screen-action");
   action.append(createButton("Start game", "button--primary", onStart));
+  if (hasSavedProgress()) {
+    action.append(createButton("Continue", "button--secondary", onContinue));
+  }
+  action.append(createButton("Level select", "button--secondary", onOpenLevelSelect));
+  action.append(createButton("Reset progress", "button--secondary", onResetProgress));
   action.append(createElement("span", "action-note", "A new shift awaits"));
 
   section.append(copy, action);
@@ -164,10 +230,16 @@ function createVictoryScreen(onRestartLevel, onReturnToTitle) {
 
 export function createScreens(container, {
   onStart,
+  onContinue,
+  onOpenLevelSelect,
+  onSelectLevel,
   onReturnToTitle,
   onNextLevel,
   onRestartLevel,
+  onResetProgress,
   getCurrentLevel,
+  getProgress,
+  hasSavedProgress,
 }) {
   return {
     render(state) {
@@ -185,8 +257,20 @@ export function createScreens(container, {
         );
       } else if (state === GAME_STATES.VICTORY) {
         screen = createVictoryScreen(onRestartLevel, onReturnToTitle);
+      } else if (state === GAME_STATES.LEVEL_SELECT) {
+        screen = createLevelSelectScreen({
+          progress: getProgress(),
+          onSelectLevel,
+          onReturnToTitle,
+        });
       } else {
-        screen = createTitleScreen(onStart);
+        screen = createTitleScreen({
+          onStart,
+          onContinue,
+          onOpenLevelSelect,
+          onResetProgress,
+          hasSavedProgress,
+        });
       }
 
       container.replaceChildren(screen);

@@ -34,5 +34,6 @@ No package manager, framework, or external runtime dependency is required.
 - Gold coins, blue gems, and purple bonus gems can be collected for score while the fixed HUD tracks progress.
 - Walking and flying enemies patrol the world, and the player has health, invulnerability, knockback, and a game-over state.
 - A 10-level campaign provides distinct layouts, environments, enemies, collectibles, goals, and final victory progression.
+- Level selection and versioned localStorage progress preserve unlocked and completed levels, campaign status, and best scores.
 
 See [PHASE_01_DOCUMENTATION.md](./PHASE_01_DOCUMENTATION.md) for the architecture and planned development roadmap.

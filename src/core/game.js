@@ -10,6 +10,7 @@ import { createScoreManager } from "./score.js";
 import { createCollectibleSystem } from "../entities/collectibles.js";
 import { createEnemySystem } from "../entities/enemies.js";
 import { createLevelManager } from "./levelManager.js";
+import { createProgressManager } from "./progressManager.js";
 
 export function initializeGame({ canvas, screenContainer }) {
   const gameState = createGameState();
@@ -19,6 +20,7 @@ export function initializeGame({ canvas, screenContainer }) {
   const collectibles = createCollectibleSystem(scoreManager);
   const enemies = createEnemySystem();
   const levelManager = createLevelManager();
+  const progressManager = createProgressManager();
   let levelStartScore = { score: 0, coins: 0, gems: 0 };
   let elapsedSeconds = 0;
 
@@ -40,6 +42,44 @@ export function initializeGame({ canvas, screenContainer }) {
     levelStartScore = { score: 0, coins: 0, gems: 0 };
     configureCurrentLevel();
     gameState.transition(GAME_STATES.PLAYING);
+  }
+
+  function continueCampaign() {
+    const nextLevelId = progressManager.state.highestUnlockedLevel;
+    levelManager.loadLevel(nextLevelId - 1);
+    scoreManager.reset();
+    levelStartScore = { score: 0, coins: 0, gems: 0 };
+    configureCurrentLevel();
+    gameState.transition(GAME_STATES.PLAYING);
+  }
+
+  function selectLevel(levelId) {
+    if (!progressManager.isLevelUnlocked(levelId)) {
+      return;
+    }
+    levelManager.loadLevel(levelId - 1);
+    scoreManager.reset();
+    levelStartScore = { score: 0, coins: 0, gems: 0 };
+    configureCurrentLevel();
+    gameState.transition(GAME_STATES.PLAYING);
+  }
+
+  function resetProgress() {
+    if (!window.confirm("Reset all level progress and saved best scores?")) {
+      return false;
+    }
+    progressManager.reset();
+    levelManager.returnToTitle();
+    scoreManager.reset();
+    camera.reset();
+    configureCurrentLevel();
+    gameState.transition(GAME_STATES.LEVEL_SELECT);
+    return true;
+  }
+
+  function completeCurrentLevel() {
+    const level = levelManager.currentLevel;
+    progressManager.completeLevel(level.id, scoreManager.state.score);
   }
 
   function loadNextLevel() {
@@ -120,10 +160,16 @@ export function initializeGame({ canvas, screenContainer }) {
   const canvasRenderer = initializeCanvas(canvas, drawGameScene);
   const screens = createScreens(screenContainer, {
     onStart: startCampaign,
+    onContinue: continueCampaign,
+    onSelectLevel: selectLevel,
+    onOpenLevelSelect: () => gameState.transition(GAME_STATES.LEVEL_SELECT),
     onReturnToTitle: () => gameState.transition(GAME_STATES.TITLE),
     onNextLevel: loadNextLevel,
     onRestartLevel: restartCurrentLevel,
+    onResetProgress: resetProgress,
     getCurrentLevel: () => levelManager.currentLevel,
+    getProgress: () => progressManager.state,
+    hasSavedProgress: () => progressManager.hasSavedProgress(),
   });
   const unsubscribe = gameState.subscribe((state) => {
     if (state === GAME_STATES.TITLE) {
@@ -174,6 +220,7 @@ export function initializeGame({ canvas, screenContainer }) {
 
       if (goalOverlapsPlayer(player.state, levelManager.currentLevel.goal)) {
         player.clearKeys();
+        completeCurrentLevel();
         if (levelManager.isFinalLevel) {
           gameState.transition(GAME_STATES.VICTORY);
         } else {
