@@ -1,0 +1,104 @@
+import { GAME_STATES } from "../config.js";
+
+function createElement(tagName, className, text) {
+  const element = document.createElement(tagName);
+
+  if (className) {
+    element.className = className;
+  }
+  if (text) {
+    element.textContent = text;
+  }
+
+  return element;
+}
+
+function createButton(label, className, onClick) {
+  const button = createElement("button", `button ${className}`, label);
+  button.type = "button";
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function createControlItem(label, keys) {
+  const item = createElement("li");
+  item.append(createElement("span", "", label), createElement("kbd", "", keys));
+  return item;
+}
+
+function createTitleScreen(onStart) {
+  const section = createElement("div", "screen-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(
+    createElement("p", "eyebrow", "A quiet puzzle in the grainworks"),
+  );
+
+  const title = createElement("h1", "screen-title", "Silo-Chute Heliostat");
+  title.id = "screen-title";
+  copy.append(title);
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      "Turn the mirrors. Catch the sunlight. Guide it through a maze of grain and steel before the day runs out.",
+    ),
+  );
+
+  const controls = createElement("ul", "control-strip");
+  controls.append(
+    createControlItem("Rotate", "Q / E"),
+    createControlItem("Select", "← / →"),
+    createControlItem("Wait", "SPACE"),
+  );
+  copy.append(controls);
+
+  const action = createElement("div", "screen-action");
+  action.append(createButton("Start game", "button--primary", onStart));
+  action.append(createElement("span", "action-note", "A new shift awaits"));
+
+  section.append(copy, action);
+  return section;
+}
+
+function createPlaceholderScreen(onReturnToTitle) {
+  const section = createElement("div", "screen-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(createElement("p", "eyebrow", "Training bay"));
+
+  const title = createElement("h1", "screen-title", "The first light is near");
+  title.id = "screen-title";
+  copy.append(title);
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      "The game foundation is ready. Mirror controls, collectors, and level objectives will arrive in a later phase.",
+    ),
+  );
+  copy.append(createElement("span", "placeholder-tag", "Gameplay prototype"));
+
+  const action = createElement("div", "screen-action");
+  action.append(
+    createButton("Return to title", "button--secondary", onReturnToTitle),
+  );
+
+  section.append(copy, action);
+  return section;
+}
+
+export function createScreens(container, { onStart, onReturnToTitle }) {
+  return {
+    render(state) {
+      const screen =
+        state === GAME_STATES.PLAYING
+          ? createPlaceholderScreen(onReturnToTitle)
+          : createTitleScreen(onStart);
+
+      container.replaceChildren(screen);
+    },
+  };
+}

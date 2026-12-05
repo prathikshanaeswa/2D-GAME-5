@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#171915">
+    <meta
+      name="description"
+      content="Align heliostat mirrors and guide sunlight through a quiet grain elevator."
+    >
+    <title>Silo-Chute Heliostat</title>
+    <link rel="stylesheet" href="./css/main.css">
+    <link rel="stylesheet" href="./css/layout.css">
+    <link rel="stylesheet" href="./css/ui.css">
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Silo-Chute Heliostat home">
+        <span class="brand-mark" aria-hidden="true">SH</span>
+        <span class="brand-name">Silo-Chute <span>Heliostat</span></span>
+      </a>
+      <p class="header-note">A grain-elevator light-routing puzzle</p>
+    </header>
+
+    <main class="game-shell">
+      <div class="game-frame">
+        <canvas
+          id="game-canvas"
+          width="960"
+          height="540"
+          role="img"
+          aria-label="Illustrated interior of a terraced grain elevator, crossed by a shaft of sunlight"
+        >
+          Your browser does not support HTML5 Canvas.
+        </canvas>
+      </div>
+
+      <section
+        id="screen-ui"
+        class="screen-ui"
+        aria-live="polite"
+        aria-atomic="true"
+      ></section>
+
+      <footer class="game-footer">
+        <span>PHASE 02 <span class="footer-divider">/</span> FOUNDATION BUILD</span>
+        <span>DESIGNED FOR THE DAYLIGHT SHIFT</span>
+      </footer>
+    </main>
+  </body>
+</html>
