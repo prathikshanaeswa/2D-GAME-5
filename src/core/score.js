@@ -16,6 +16,12 @@ export function createScoreManager() {
       gems = 0;
     },
 
+    restore(snapshot) {
+      score = snapshot.score;
+      coins = snapshot.coins;
+      gems = snapshot.gems;
+    },
+
     collect(type) {
       if (type === "coin") {
         coins += 1;

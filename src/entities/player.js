@@ -1,7 +1,5 @@
-import { LOGICAL_HEIGHT, PLAYER_CONFIG, WORLD_WIDTH } from "../config.js";
+import { LOGICAL_HEIGHT, PLAYER_CONFIG } from "../config.js";
 import { getSolidSurfaces } from "../environment/world.js";
-
-const SOLID_SURFACES = Object.freeze(getSolidSurfaces());
 
 function overlapOnX(player, surface) {
   return (
@@ -11,10 +9,12 @@ function overlapOnX(player, surface) {
 }
 
 export function createPlayer() {
-  const spawn = Object.freeze({
+  let spawn = Object.freeze({
     x: 75,
     y: 472 - PLAYER_CONFIG.height,
   });
+  let worldWidth = 1920;
+  let solidSurfaces = getSolidSurfaces();
   const keys = new Set();
   const jumpKeys = new Set([" ", "Spacebar"]);
 
@@ -49,6 +49,16 @@ export function createPlayer() {
     player.invulnerabilityTime = 0;
     player.damageFlashTime = 0;
     keys.clear();
+  }
+
+  function configureLevel(level) {
+    spawn = Object.freeze({
+      x: level.spawn.x,
+      y: level.spawn.y,
+    });
+    worldWidth = level.worldWidth;
+    solidSurfaces = getSolidSurfaces(level.platforms);
+    reset();
   }
 
   function takeDamage(sourceX) {
@@ -143,9 +153,9 @@ export function createPlayer() {
     player.velocityY += PLAYER_CONFIG.gravity * delta;
 
     player.x += player.velocityX * delta;
-    player.x = Math.max(0, Math.min(WORLD_WIDTH - player.width, player.x));
+    player.x = Math.max(0, Math.min(worldWidth - player.width, player.x));
 
-    for (const surface of SOLID_SURFACES) {
+    for (const surface of solidSurfaces) {
       if (!overlapOnX(player, surface)) {
         continue;
       }
@@ -174,7 +184,7 @@ export function createPlayer() {
     player.y += player.velocityY * delta;
     player.grounded = false;
 
-    for (const surface of SOLID_SURFACES) {
+    for (const surface of solidSurfaces) {
       if (!overlapOnX(player, surface)) {
         continue;
       }
@@ -294,6 +304,7 @@ export function createPlayer() {
       return player;
     },
     reset,
+    configureLevel,
     takeDamage,
     setKey,
     update,

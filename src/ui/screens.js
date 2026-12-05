@@ -62,12 +62,12 @@ function createTitleScreen(onStart) {
   return section;
 }
 
-function createPlaceholderScreen(onReturnToTitle) {
+function createPlaceholderScreen(onReturnToTitle, level) {
   const section = createElement("div", "screen-card");
   section.setAttribute("aria-labelledby", "screen-title");
 
   const copy = createElement("div", "screen-copy");
-  copy.append(createElement("p", "eyebrow", "Training bay"));
+  copy.append(createElement("p", "eyebrow", `Level ${level.id} · ${level.name}`));
 
   const title = createElement("h1", "screen-title", "The first light is near");
   title.id = "screen-title";
@@ -117,14 +117,74 @@ function createGameOverScreen(onReturnToTitle) {
   return section;
 }
 
-export function createScreens(container, { onStart, onReturnToTitle }) {
+function createLevelCompleteScreen(level, onNextLevel, onRestartLevel, onReturnToTitle) {
+  const section = createElement("div", "screen-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(createElement("p", "eyebrow", `Level ${level.id} complete`));
+  copy.append(createElement("h1", "screen-title", level.name));
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      "The destination is reached. Continue to the next level or replay this level.",
+    ),
+  );
+
+  const action = createElement("div", "screen-action");
+  action.append(createButton("Next level", "button--primary", onNextLevel));
+  action.append(createButton("Restart level", "button--secondary", onRestartLevel));
+  action.append(createButton("Return to title", "button--secondary", onReturnToTitle));
+  section.append(copy, action);
+  return section;
+}
+
+function createVictoryScreen(onRestartLevel, onReturnToTitle) {
+  const section = createElement("div", "screen-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(createElement("p", "eyebrow", "Campaign complete"));
+  copy.append(createElement("h1", "screen-title", "All 10 levels conquered"));
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      "The final destination is reached. Replay the ultimate challenge or return to the title.",
+    ),
+  );
+
+  const action = createElement("div", "screen-action");
+  action.append(createButton("Restart level", "button--primary", onRestartLevel));
+  action.append(createButton("Return to title", "button--secondary", onReturnToTitle));
+  section.append(copy, action);
+  return section;
+}
+
+export function createScreens(container, {
+  onStart,
+  onReturnToTitle,
+  onNextLevel,
+  onRestartLevel,
+  getCurrentLevel,
+}) {
   return {
     render(state) {
       let screen;
       if (state === GAME_STATES.PLAYING) {
-        screen = createPlaceholderScreen(onReturnToTitle);
+        screen = createPlaceholderScreen(onReturnToTitle, getCurrentLevel());
       } else if (state === GAME_STATES.GAME_OVER) {
         screen = createGameOverScreen(onReturnToTitle);
+      } else if (state === GAME_STATES.LEVEL_COMPLETE) {
+        screen = createLevelCompleteScreen(
+          getCurrentLevel(),
+          onNextLevel,
+          onRestartLevel,
+          onReturnToTitle,
+        );
+      } else if (state === GAME_STATES.VICTORY) {
+        screen = createVictoryScreen(onRestartLevel, onReturnToTitle);
       } else {
         screen = createTitleScreen(onStart);
       }

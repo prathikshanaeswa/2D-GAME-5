@@ -1,11 +1,12 @@
 import { LOGICAL_WIDTH, WORLD_WIDTH } from "../config.js";
 
-export function createCamera() {
+export function createCamera(initialWorldWidth = WORLD_WIDTH) {
   let x = 0;
   let targetX = 0;
+  let worldWidth = initialWorldWidth;
 
   function clamp(value) {
-    return Math.max(0, Math.min(WORLD_WIDTH - LOGICAL_WIDTH, value));
+    return Math.max(0, Math.min(worldWidth - LOGICAL_WIDTH, value));
   }
 
   return {
@@ -14,6 +15,11 @@ export function createCamera() {
     },
 
     reset() {
+      x = 0;
+      targetX = 0;
+    },
+    configureWorld(nextWorldWidth) {
+      worldWidth = nextWorldWidth;
       x = 0;
       targetX = 0;
     },

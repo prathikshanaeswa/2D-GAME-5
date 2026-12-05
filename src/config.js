@@ -12,6 +12,8 @@ export const GAME_STATES = Object.freeze({
   TITLE: "title",
   PLAYING: "playing",
   GAME_OVER: "game-over",
+  LEVEL_COMPLETE: "level-complete",
+  VICTORY: "victory",
 });
 
 export const PLAYER_CONFIG = Object.freeze({

@@ -9,6 +9,7 @@ import { createCamera } from "./camera.js";
 import { createScoreManager } from "./score.js";
 import { createCollectibleSystem } from "../entities/collectibles.js";
 import { createEnemySystem } from "../entities/enemies.js";
+import { createLevelManager } from "./levelManager.js";
 
 export function initializeGame({ canvas, screenContainer }) {
   const gameState = createGameState();
@@ -17,24 +18,90 @@ export function initializeGame({ canvas, screenContainer }) {
   const scoreManager = createScoreManager();
   const collectibles = createCollectibleSystem(scoreManager);
   const enemies = createEnemySystem();
+  const levelManager = createLevelManager();
+  let levelStartScore = { score: 0, coins: 0, gems: 0 };
   let elapsedSeconds = 0;
+
+  function configureCurrentLevel({ resetProgress = false } = {}) {
+    const level = levelManager.currentLevel;
+    player.configureLevel(level);
+    camera.configureWorld(level.worldWidth);
+    collectibles.configureLevel(level);
+    enemies.configureLevel(level);
+    elapsedSeconds = 0;
+    if (resetProgress) {
+      scoreManager.restore(levelStartScore);
+    }
+  }
+
+  function startCampaign() {
+    levelManager.loadLevel(0);
+    scoreManager.reset();
+    levelStartScore = { score: 0, coins: 0, gems: 0 };
+    configureCurrentLevel();
+    gameState.transition(GAME_STATES.PLAYING);
+  }
+
+  function loadNextLevel() {
+    levelStartScore = scoreManager.state;
+    const level = levelManager.nextLevel();
+    if (!level) {
+      gameState.transition(GAME_STATES.VICTORY);
+      return;
+    }
+    configureCurrentLevel();
+    gameState.transition(GAME_STATES.PLAYING);
+  }
+
+  function restartCurrentLevel() {
+    configureCurrentLevel({ resetProgress: true });
+    gameState.transition(GAME_STATES.PLAYING);
+  }
+
+  function goalOverlapsPlayer(playerState, goal) {
+    return (
+      playerState.x < goal.x + goal.width &&
+      playerState.x + playerState.width > goal.x &&
+      playerState.y < goal.y + goal.height &&
+      playerState.y + playerState.height > goal.y
+    );
+  }
+
+  function drawGoal(context, level) {
+    context.save();
+    context.translate(level.goal.x, level.goal.y);
+    context.fillStyle = "rgb(15 18 16 / 65%)";
+    context.fillRect(-7, level.goal.height - 5, level.goal.width + 14, 5);
+    context.fillStyle = "#dcb15c";
+    context.fillRect(8, 0, level.goal.width - 16, level.goal.height);
+    context.fillStyle = "#6f9d73";
+    context.beginPath();
+    context.moveTo(level.goal.width / 2 - 10, 10);
+    context.lineTo(level.goal.width / 2 + 18, 22);
+    context.lineTo(level.goal.width / 2 - 10, 34);
+    context.closePath();
+    context.fill();
+    context.restore();
+  }
+
   const drawGameScene = (context) => {
-    drawElevatorScene(context, camera.x);
+    drawElevatorScene(context, camera.x, levelManager.currentLevel);
     if (gameState.get() === GAME_STATES.PLAYING) {
       context.save();
       context.translate(-camera.x, 0);
       collectibles.draw(context, elapsedSeconds);
       enemies.draw(context);
+      drawGoal(context, levelManager.currentLevel);
       player.draw(context);
       context.restore();
 
       const score = scoreManager.state;
       context.save();
       context.fillStyle = "rgb(20 24 21 / 88%)";
-      context.fillRect(18, 18, 230, 62);
+      context.fillRect(18, 18, 230, 78);
       context.strokeStyle = "rgb(230 173 77 / 70%)";
       context.lineWidth = 1;
-      context.strokeRect(18.5, 18.5, 229, 61);
+      context.strokeRect(18.5, 18.5, 229, 77);
       context.fillStyle = "#f0eadc";
       context.font = "700 16px Segoe UI, sans-serif";
       context.fillText(`SCORE  ${score.score}`, 32, 43);
@@ -44,14 +111,19 @@ export function initializeGame({ canvas, screenContainer }) {
       context.fillText(`GEMS  ${score.gems}`, 142, 65);
       context.fillStyle = "#d88b72";
       context.fillText(`HEALTH  ${player.state.health}`, 142, 43);
+      context.fillStyle = "#e4d7bd";
+      context.fillText(`LEVEL  ${levelManager.currentLevel.id}/${levelManager.count}`, 32, 85);
       context.restore();
     }
     drawGrid(context, camera.x);
   };
   const canvasRenderer = initializeCanvas(canvas, drawGameScene);
   const screens = createScreens(screenContainer, {
-    onStart: () => gameState.transition(GAME_STATES.PLAYING),
+    onStart: startCampaign,
     onReturnToTitle: () => gameState.transition(GAME_STATES.TITLE),
+    onNextLevel: loadNextLevel,
+    onRestartLevel: restartCurrentLevel,
+    getCurrentLevel: () => levelManager.currentLevel,
   });
   const unsubscribe = gameState.subscribe((state) => {
     if (state === GAME_STATES.TITLE) {
@@ -61,6 +133,8 @@ export function initializeGame({ canvas, screenContainer }) {
       collectibles.reset();
       enemies.reset();
       elapsedSeconds = 0;
+      levelManager.returnToTitle();
+      configureCurrentLevel();
     }
     screens.render(state);
     canvasRenderer.redraw();
@@ -95,6 +169,15 @@ export function initializeGame({ canvas, screenContainer }) {
         if (player.state.health === 0) {
           player.clearKeys();
           gameState.transition(GAME_STATES.GAME_OVER);
+        }
+      }
+
+      if (goalOverlapsPlayer(player.state, levelManager.currentLevel.goal)) {
+        player.clearKeys();
+        if (levelManager.isFinalLevel) {
+          gameState.transition(GAME_STATES.VICTORY);
+        } else {
+          gameState.transition(GAME_STATES.LEVEL_COMPLETE);
         }
       }
     }

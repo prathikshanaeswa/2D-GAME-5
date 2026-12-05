@@ -266,8 +266,34 @@ function drawFloorAndAtmosphere(context) {
   context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 }
 
-export function drawElevatorScene(context, cameraX = 0) {
+export function drawElevatorScene(context, cameraX = 0, level = null) {
   drawBackground(context, cameraX);
+  if (level?.theme) {
+    const palettes = {
+      rock: ["#343b3a", "#787866"],
+      garden: ["#29483a", "#7e9b67"],
+      bridge: ["#4c4334", "#9a7a50"],
+      crystal: ["#29343f", "#7765a0"],
+      sky: ["#4d6970", "#b3c8bf"],
+      hills: ["#454f40", "#8b8061"],
+      ruins: ["#4b4438", "#9b8a67"],
+      mountain: ["#35434a", "#9a9b91"],
+      final: ["#302f43", "#9a7ab0"],
+    };
+    const palette = palettes[level.theme];
+    if (palette) {
+      context.save();
+      context.fillStyle = level.theme === "crystal"
+        ? "rgb(92 75 140 / 12%)"
+        : level.theme === "sky"
+          ? "rgb(155 205 220 / 10%)"
+          : level.theme === "final"
+            ? "rgb(112 82 145 / 16%)"
+            : "rgb(30 35 32 / 12%)";
+      context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      context.restore();
+    }
+  }
 
   context.save();
   context.translate(-cameraX, 0);
@@ -288,10 +314,10 @@ export function drawElevatorScene(context, cameraX = 0) {
     { x: 527, y: 420 },
     { x: 504, y: 405 },
   ]);
-  drawPlatforms(context);
+  drawPlatforms(context, level?.platforms);
   drawSupportBeams(context);
   drawHopper(context);
-  drawGround(context);
+  drawGround(context, level?.worldWidth);
   drawFloorAndAtmosphere(context);
 
   context.save();

@@ -50,7 +50,7 @@ const ENEMY_LAYOUT = Object.freeze([
 ]);
 
 export function createEnemySystem() {
-  const enemies = ENEMY_LAYOUT.map((enemy) => ({
+  let enemies = ENEMY_LAYOUT.map((enemy) => ({
     ...enemy,
     startX: enemy.x,
     startY: enemy.y,
@@ -65,6 +65,16 @@ export function createEnemySystem() {
       enemy.direction = 1;
       enemy.animationTime = 0;
     }
+  }
+
+  function configureLevel(level) {
+    enemies = level.enemies.map((enemy) => ({
+      ...enemy,
+      startX: enemy.x,
+      startY: enemy.y,
+      direction: 1,
+      animationTime: 0,
+    }));
   }
 
   function update(deltaSeconds) {
@@ -180,6 +190,7 @@ export function createEnemySystem() {
 
   return {
     reset,
+    configureLevel,
     update,
     draw,
     checkPlayerCollision,

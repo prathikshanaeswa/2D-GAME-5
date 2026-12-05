@@ -27,8 +27,11 @@ export const PLATFORM_LAYOUT = Object.freeze([
   { x: 1628, y: 301, width: 292, height: 16, type: "steel" },
 ]);
 
-export function getSolidSurfaces() {
-  return [GROUND_SURFACE, ...PLATFORM_LAYOUT];
+export function getSolidSurfaces(platforms = PLATFORM_LAYOUT) {
+  return [
+    { ...GROUND_SURFACE, width: GROUND_SURFACE.width },
+    ...platforms,
+  ];
 }
 
 function drawCloud(context, x, y, scale) {
@@ -162,9 +165,28 @@ function drawSteelPlatform(context, platform) {
   context.fillRect(platform.x, platform.y + 9, platform.width, 5);
 }
 
-export function drawPlatforms(context) {
-  for (const platform of PLATFORM_LAYOUT) {
-    if (platform.type === "wood") {
+function drawCrystalPlatform(context, platform) {
+  context.fillStyle = "#665784";
+  context.fillRect(platform.x, platform.y, platform.width, platform.height);
+  context.fillStyle = "#b09bd0";
+  context.fillRect(platform.x, platform.y, platform.width, 4);
+  context.fillStyle = "#403955";
+  context.fillRect(platform.x, platform.y + 11, platform.width, 5);
+  context.strokeStyle = "rgb(222 208 255 / 55%)";
+  context.lineWidth = 1;
+  for (let x = platform.x + 18; x < platform.x + platform.width; x += 30) {
+    context.beginPath();
+    context.moveTo(x, platform.y + 4);
+    context.lineTo(x + 7, platform.y + 12);
+    context.stroke();
+  }
+}
+
+export function drawPlatforms(context, platforms = PLATFORM_LAYOUT) {
+  for (const platform of platforms) {
+    if (platform.type === "crystal") {
+      drawCrystalPlatform(context, platform);
+    } else if (platform.type === "wood") {
       drawWoodPlatform(context, platform);
     } else if (platform.type === "stone") {
       drawStonePlatform(context, platform);
@@ -174,9 +196,9 @@ export function drawPlatforms(context) {
   }
 }
 
-export function drawGround(context) {
+export function drawGround(context, worldWidth = WORLD_WIDTH) {
   context.fillStyle = "#4a3b2b";
-  context.fillRect(0, GROUND_SURFACE.y, GROUND_SURFACE.width, GROUND_SURFACE.height);
+  context.fillRect(0, GROUND_SURFACE.y, worldWidth, GROUND_SURFACE.height);
 
   context.fillStyle = "#3f5940";
   context.fillRect(0, GROUND_SURFACE.y - 8, GROUND_SURFACE.width, 11);

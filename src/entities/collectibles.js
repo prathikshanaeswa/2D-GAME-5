@@ -14,7 +14,8 @@ const COLLECTIBLE_LAYOUT = Object.freeze([
 ]);
 
 export function createCollectibleSystem(scoreManager) {
-  const collectibles = COLLECTIBLE_LAYOUT.map((item) => ({
+  let layout = COLLECTIBLE_LAYOUT;
+  let collectibles = layout.map((item) => ({
     ...item,
     collected: false,
   }));
@@ -70,6 +71,15 @@ export function createCollectibleSystem(scoreManager) {
     for (const item of collectibles) {
       item.collected = false;
     }
+    effects.length = 0;
+  }
+
+  function configureLevel(level) {
+    layout = level.collectibles;
+    collectibles = layout.map((item) => ({
+      ...item,
+      collected: false,
+    }));
     effects.length = 0;
   }
 
@@ -177,6 +187,7 @@ export function createCollectibleSystem(scoreManager) {
 
   return {
     reset,
+    configureLevel,
     update,
     draw,
   };
