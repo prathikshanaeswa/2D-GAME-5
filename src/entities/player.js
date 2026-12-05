@@ -30,6 +30,9 @@ export function createPlayer() {
     facing: 1,
     grounded: true,
     animationTime: 0,
+    health: 3,
+    invulnerabilityTime: 0,
+    damageFlashTime: 0,
   };
 
   function reset() {
@@ -42,7 +45,27 @@ export function createPlayer() {
     player.facing = 1;
     player.grounded = true;
     player.animationTime = 0;
+    player.health = 3;
+    player.invulnerabilityTime = 0;
+    player.damageFlashTime = 0;
     keys.clear();
+  }
+
+  function takeDamage(sourceX) {
+    if (player.invulnerabilityTime > 0) {
+      return false;
+    }
+
+    player.health = Math.max(0, player.health - 1);
+    player.invulnerabilityTime = 1.25;
+    player.damageFlashTime = 0.45;
+
+    const knockbackDirection =
+      player.x + player.width / 2 < sourceX ? -1 : 1;
+    player.velocityX = knockbackDirection * 260;
+    player.velocityY = -220;
+
+    return true;
   }
 
   function setKey(code, pressed) {
@@ -88,6 +111,14 @@ export function createPlayer() {
 
   function update(deltaSeconds) {
     const delta = Math.min(deltaSeconds, 1 / 20);
+    player.invulnerabilityTime = Math.max(
+      0,
+      player.invulnerabilityTime - delta,
+    );
+    player.damageFlashTime = Math.max(
+      0,
+      player.damageFlashTime - delta,
+    );
     const left = keys.has("KeyA") || keys.has("ArrowLeft");
     const right = keys.has("KeyD") || keys.has("ArrowRight");
     const direction = Number(right) - Number(left);
@@ -178,6 +209,14 @@ export function createPlayer() {
   }
 
   function draw(context) {
+    const blinking =
+      player.invulnerabilityTime > 0 &&
+      Math.floor(player.invulnerabilityTime * 12) % 2 === 0;
+    if (blinking) {
+      context.save();
+      context.globalAlpha = 0.45;
+    }
+
     context.save();
     context.translate(player.x + player.width / 2, player.y);
     context.scale(player.facing, 1);
@@ -244,6 +283,10 @@ export function createPlayer() {
     context.stroke();
 
     context.restore();
+
+    if (blinking) {
+      context.restore();
+    }
   }
 
   return {
@@ -251,6 +294,7 @@ export function createPlayer() {
       return player;
     },
     reset,
+    takeDamage,
     setKey,
     update,
     draw,

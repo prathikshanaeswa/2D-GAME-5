@@ -90,13 +90,44 @@ function createPlaceholderScreen(onReturnToTitle) {
   return section;
 }
 
+function createGameOverScreen(onReturnToTitle) {
+  const section = createElement("div", "screen-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(createElement("p", "eyebrow", "Shift ended"));
+
+  const title = createElement("h1", "screen-title", "Game over");
+  title.id = "screen-title";
+  copy.append(title);
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      "The player has lost all health. Return to the title to begin a new run.",
+    ),
+  );
+
+  const action = createElement("div", "screen-action");
+  action.append(
+    createButton("Return to title", "button--secondary", onReturnToTitle),
+  );
+
+  section.append(copy, action);
+  return section;
+}
+
 export function createScreens(container, { onStart, onReturnToTitle }) {
   return {
     render(state) {
-      const screen =
-        state === GAME_STATES.PLAYING
-          ? createPlaceholderScreen(onReturnToTitle)
-          : createTitleScreen(onStart);
+      let screen;
+      if (state === GAME_STATES.PLAYING) {
+        screen = createPlaceholderScreen(onReturnToTitle);
+      } else if (state === GAME_STATES.GAME_OVER) {
+        screen = createGameOverScreen(onReturnToTitle);
+      } else {
+        screen = createTitleScreen(onStart);
+      }
 
       container.replaceChildren(screen);
     },

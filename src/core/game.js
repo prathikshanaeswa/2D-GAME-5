@@ -8,6 +8,7 @@ import { createPlayer } from "../entities/player.js";
 import { createCamera } from "./camera.js";
 import { createScoreManager } from "./score.js";
 import { createCollectibleSystem } from "../entities/collectibles.js";
+import { createEnemySystem } from "../entities/enemies.js";
 
 export function initializeGame({ canvas, screenContainer }) {
   const gameState = createGameState();
@@ -15,6 +16,7 @@ export function initializeGame({ canvas, screenContainer }) {
   const camera = createCamera();
   const scoreManager = createScoreManager();
   const collectibles = createCollectibleSystem(scoreManager);
+  const enemies = createEnemySystem();
   let elapsedSeconds = 0;
   const drawGameScene = (context) => {
     drawElevatorScene(context, camera.x);
@@ -22,6 +24,7 @@ export function initializeGame({ canvas, screenContainer }) {
       context.save();
       context.translate(-camera.x, 0);
       collectibles.draw(context, elapsedSeconds);
+      enemies.draw(context);
       player.draw(context);
       context.restore();
 
@@ -39,6 +42,8 @@ export function initializeGame({ canvas, screenContainer }) {
       context.fillText(`COINS  ${score.coins}`, 32, 65);
       context.fillStyle = "#67aebd";
       context.fillText(`GEMS  ${score.gems}`, 142, 65);
+      context.fillStyle = "#d88b72";
+      context.fillText(`HEALTH  ${player.state.health}`, 142, 43);
       context.restore();
     }
     drawGrid(context, camera.x);
@@ -54,6 +59,7 @@ export function initializeGame({ canvas, screenContainer }) {
       camera.reset();
       scoreManager.reset();
       collectibles.reset();
+      enemies.reset();
       elapsedSeconds = 0;
     }
     screens.render(state);
@@ -82,6 +88,15 @@ export function initializeGame({ canvas, screenContainer }) {
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
+      enemies.update(deltaSeconds);
+
+      const enemy = enemies.checkPlayerCollision(player.state);
+      if (enemy && player.takeDamage(enemy.x + enemy.width / 2)) {
+        if (player.state.health === 0) {
+          player.clearKeys();
+          gameState.transition(GAME_STATES.GAME_OVER);
+        }
+      }
     }
 
     canvasRenderer.redraw();

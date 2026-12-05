@@ -32,5 +32,6 @@ No package manager, framework, or external runtime dependency is required.
 - Environment includes a grass-and-soil ground, stone and wooden platforms, steel ledges, hills, clouds, and trees.
 - The camera smoothly follows the player across a 1920-pixel world with bounded scrolling and parallax scenery.
 - Gold coins, blue gems, and purple bonus gems can be collected for score while the fixed HUD tracks progress.
+- Walking and flying enemies patrol the world, and the player has health, invulnerability, knockback, and a game-over state.
 
 See [PHASE_01_DOCUMENTATION.md](./PHASE_01_DOCUMENTATION.md) for the architecture and planned development roadmap.
