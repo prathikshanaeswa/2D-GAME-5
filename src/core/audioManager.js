@@ -1,0 +1,224 @@
+const AUDIO_STORAGE_KEY = "silo-heliostat.audio.v1";
+
+const DEFAULTS = Object.freeze({
+  masterVolume: 0.75,
+  musicVolume: 0.35,
+  effectsVolume: 0.65,
+  muted: false,
+});
+
+function clampVolume(value, fallback) {
+  return Number.isFinite(value) && value >= 0 && value <= 1
+    ? value
+    : fallback;
+}
+
+export function createAudioManager(storage = window.localStorage) {
+  let preferences = { ...DEFAULTS };
+  let context = null;
+  let musicTimer = null;
+  let musicStep = 0;
+  let initialized = false;
+
+  function loadPreferences() {
+    try {
+      const saved = JSON.parse(storage.getItem(AUDIO_STORAGE_KEY));
+      if (!saved || saved.version !== 1) {
+        return;
+      }
+      preferences = {
+        masterVolume: clampVolume(saved.masterVolume, DEFAULTS.masterVolume),
+        musicVolume: clampVolume(saved.musicVolume, DEFAULTS.musicVolume),
+        effectsVolume: clampVolume(saved.effectsVolume, DEFAULTS.effectsVolume),
+        muted: typeof saved.muted === "boolean"
+          ? saved.muted
+          : DEFAULTS.muted,
+      };
+    } catch {
+      preferences = { ...DEFAULTS };
+    }
+  }
+
+  function savePreferences() {
+    try {
+      storage.setItem(AUDIO_STORAGE_KEY, JSON.stringify({
+        version: 1,
+        ...preferences,
+      }));
+    } catch {
+      // Audio preferences are optional when storage is unavailable.
+    }
+  }
+
+  loadPreferences();
+
+  function ensureContext() {
+    if (context) {
+      if (context.state === "suspended") {
+        context.resume();
+      }
+      return context;
+    }
+
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      return null;
+    }
+
+    context = new AudioContextClass();
+    initialized = true;
+    return context;
+  }
+
+  function effectiveVolume(categoryVolume) {
+    if (preferences.muted) {
+      return 0;
+    }
+    return preferences.masterVolume * categoryVolume;
+  }
+
+  function scheduleTone({
+    frequency,
+    duration,
+    category = "effects",
+    volume = 0.12,
+    delay = 0,
+    type = "sine",
+  }) {
+    const audio = ensureContext();
+    if (!audio) {
+      return;
+    }
+
+    const start = audio.currentTime + delay;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    const categoryVolume = category === "music"
+      ? preferences.musicVolume
+      : preferences.effectsVolume;
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(
+      effectiveVolume(categoryVolume) * volume,
+      start,
+    );
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
+  function playMusicStep() {
+    if (!context || preferences.muted) {
+      return;
+    }
+    const notes = [220, 277.18, 329.63, 246.94, 196, 246.94, 329.63, 277.18];
+    scheduleTone({
+      frequency: notes[musicStep % notes.length],
+      duration: 0.38,
+      category: "music",
+      volume: 0.09,
+      type: "triangle",
+    });
+    musicStep += 1;
+  }
+
+  function startMusic() {
+    ensureContext();
+    if (!context || musicTimer) {
+      return;
+    }
+    playMusicStep();
+    musicTimer = window.setInterval(playMusicStep, 520);
+  }
+
+  function stopMusic() {
+    if (musicTimer) {
+      window.clearInterval(musicTimer);
+      musicTimer = null;
+    }
+  }
+
+  function initialize() {
+    ensureContext();
+    startMusic();
+  }
+
+  function playEffect(effect) {
+    ensureContext();
+    if (preferences.muted) {
+      return;
+    }
+
+    const effects = {
+      button: () => scheduleTone({ frequency: 420, duration: 0.08, volume: 0.08 }),
+      levelSelect: () => scheduleTone({ frequency: 520, duration: 0.12, volume: 0.10 }),
+      coin: () => scheduleTone({ frequency: 440, duration: 0.10, volume: 0.11 }),
+      gem: () => scheduleTone({ frequency: 660, duration: 0.15, volume: 0.12 }),
+      bonus: () => {
+        scheduleTone({ frequency: 880, duration: 0.16, volume: 0.12 });
+        scheduleTone({ frequency: 1320, duration: 0.12, volume: 0.08, delay: 0.08 });
+      },
+      jump: () => scheduleTone({ frequency: 310, duration: 0.12, volume: 0.08, type: "triangle" }),
+      damage: () => scheduleTone({ frequency: 145, duration: 0.22, volume: 0.16, type: "sawtooth" }),
+      enemyCollision: () => scheduleTone({ frequency: 110, duration: 0.18, volume: 0.14, type: "square" }),
+      levelComplete: () => {
+        scheduleTone({ frequency: 440, duration: 0.18, volume: 0.12 });
+        scheduleTone({ frequency: 554.37, duration: 0.18, volume: 0.12, delay: 0.12 });
+        scheduleTone({ frequency: 659.25, duration: 0.28, volume: 0.12, delay: 0.24 });
+      },
+      gameOver: () => {
+        scheduleTone({ frequency: 220, duration: 0.24, volume: 0.14, type: "triangle" });
+        scheduleTone({ frequency: 164.81, duration: 0.32, volume: 0.14, type: "triangle", delay: 0.18 });
+      },
+    };
+
+    if (effects[effect]) {
+      effects[effect]();
+    }
+  }
+
+  function setPreferences(nextPreferences) {
+    preferences = {
+      masterVolume: clampVolume(
+        nextPreferences.masterVolume,
+        preferences.masterVolume,
+      ),
+      musicVolume: clampVolume(
+        nextPreferences.musicVolume,
+        preferences.musicVolume,
+      ),
+      effectsVolume: clampVolume(
+        nextPreferences.effectsVolume,
+        preferences.effectsVolume,
+      ),
+      muted: typeof nextPreferences.muted === "boolean"
+        ? nextPreferences.muted
+        : preferences.muted,
+    };
+    savePreferences();
+  }
+
+  function cleanup() {
+    stopMusic();
+    if (context && context.state !== "closed") {
+      context.close();
+      context = null;
+    }
+  }
+
+  return {
+    initialize,
+    startMusic,
+    stopMusic,
+    playEffect,
+    setPreferences,
+    cleanup,
+    get state() {
+      return { ...preferences, initialized };
+    },
+  };
+}

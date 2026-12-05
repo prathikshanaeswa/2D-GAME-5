@@ -8,7 +8,7 @@ function overlapOnX(player, surface) {
   );
 }
 
-export function createPlayer() {
+export function createPlayer({ onJump = () => {}, onDamage = () => {} } = {}) {
   let spawn = Object.freeze({
     x: 75,
     y: 472 - PLAYER_CONFIG.height,
@@ -74,6 +74,7 @@ export function createPlayer() {
       player.x + player.width / 2 < sourceX ? -1 : 1;
     player.velocityX = knockbackDirection * 260;
     player.velocityY = -220;
+    onDamage();
 
     return true;
   }
@@ -99,6 +100,7 @@ export function createPlayer() {
     ) {
       player.velocityY = -PLAYER_CONFIG.jumpSpeed;
       player.grounded = false;
+      onJump();
     }
 
     setKey(event.code, true);

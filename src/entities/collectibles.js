@@ -13,49 +13,13 @@ const COLLECTIBLE_LAYOUT = Object.freeze([
   { id: "bonus-2", type: "bonus", x: 1762, y: 356 },
 ]);
 
-export function createCollectibleSystem(scoreManager) {
+export function createCollectibleSystem(scoreManager, onCollect = () => {}) {
   let layout = COLLECTIBLE_LAYOUT;
   let collectibles = layout.map((item) => ({
     ...item,
     collected: false,
   }));
   const effects = [];
-
-  let audioContext = null;
-
-  function playCollectionSound(type) {
-    try {
-      const AudioContextClass =
-        window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) {
-        return;
-      }
-
-      audioContext ||= new AudioContextClass();
-      if (audioContext.state === "suspended") {
-        audioContext.resume();
-      }
-
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(
-        type === "bonus" ? 880 : type === "gem" ? 660 : 440,
-        audioContext.currentTime,
-      );
-      gain.gain.setValueAtTime(0.08, audioContext.currentTime);
-      gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        audioContext.currentTime + 0.12,
-      );
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start();
-      oscillator.stop(audioContext.currentTime + 0.12);
-    } catch {
-      // Audio is optional; gameplay remains unaffected.
-    }
-  }
 
   function overlapsPlayer(player, item) {
     const radius = item.type === "coin" ? 12 : 14;
@@ -98,7 +62,7 @@ export function createCollectibleSystem(scoreManager) {
         age: 0,
         type: item.type,
       });
-      playCollectionSound(item.type);
+      onCollect(item.type);
     }
 
     for (let index = effects.length - 1; index >= 0; index -= 1) {

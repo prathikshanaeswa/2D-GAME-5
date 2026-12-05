@@ -11,13 +11,21 @@ import { createCollectibleSystem } from "../entities/collectibles.js";
 import { createEnemySystem } from "../entities/enemies.js";
 import { createLevelManager } from "./levelManager.js";
 import { createProgressManager } from "./progressManager.js";
+import { createAudioManager } from "./audioManager.js";
 
 export function initializeGame({ canvas, screenContainer }) {
   const gameState = createGameState();
-  const player = createPlayer();
+  const audioManager = createAudioManager();
+  let previousHealth = 3;
+  const player = createPlayer({
+    onJump: () => audioManager.playEffect("jump"),
+    onDamage: () => audioManager.playEffect("damage"),
+  });
   const camera = createCamera();
   const scoreManager = createScoreManager();
-  const collectibles = createCollectibleSystem(scoreManager);
+  const collectibles = createCollectibleSystem(scoreManager, (type) => {
+    audioManager.playEffect(type === "bonus" ? "bonus" : type === "gem" ? "gem" : "coin");
+  });
   const enemies = createEnemySystem();
   const levelManager = createLevelManager();
   const progressManager = createProgressManager();
@@ -45,6 +53,7 @@ export function initializeGame({ canvas, screenContainer }) {
   }
 
   function continueCampaign() {
+    audioManager.playEffect("levelSelect");
     const nextLevelId = progressManager.state.highestUnlockedLevel;
     levelManager.loadLevel(nextLevelId - 1);
     scoreManager.reset();
@@ -57,6 +66,7 @@ export function initializeGame({ canvas, screenContainer }) {
     if (!progressManager.isLevelUnlocked(levelId)) {
       return;
     }
+    audioManager.playEffect("levelSelect");
     levelManager.loadLevel(levelId - 1);
     scoreManager.reset();
     levelStartScore = { score: 0, coins: 0, gems: 0 };
@@ -162,16 +172,33 @@ export function initializeGame({ canvas, screenContainer }) {
     onStart: startCampaign,
     onContinue: continueCampaign,
     onSelectLevel: selectLevel,
-    onOpenLevelSelect: () => gameState.transition(GAME_STATES.LEVEL_SELECT),
+    onOpenLevelSelect: () => {
+      audioManager.playEffect("levelSelect");
+      gameState.transition(GAME_STATES.LEVEL_SELECT);
+    },
     onReturnToTitle: () => gameState.transition(GAME_STATES.TITLE),
     onNextLevel: loadNextLevel,
     onRestartLevel: restartCurrentLevel,
     onResetProgress: resetProgress,
+    onOpenAudioSettings: () => gameState.transition(GAME_STATES.AUDIO_SETTINGS),
+    onSetAudioPreferences: (preferences) => audioManager.setPreferences(preferences),
+    getAudioPreferences: () => audioManager.state,
     getCurrentLevel: () => levelManager.currentLevel,
     getProgress: () => progressManager.state,
     hasSavedProgress: () => progressManager.hasSavedProgress(),
   });
   const unsubscribe = gameState.subscribe((state) => {
+    if (state === GAME_STATES.GAME_OVER) {
+      audioManager.stopMusic();
+      audioManager.playEffect("gameOver");
+    } else if (state === GAME_STATES.LEVEL_COMPLETE) {
+      audioManager.playEffect("levelComplete");
+    } else if (state === GAME_STATES.VICTORY) {
+      audioManager.stopMusic();
+      audioManager.playEffect("levelComplete");
+    } else if (state === GAME_STATES.PLAYING) {
+      audioManager.startMusic();
+    }
     if (state === GAME_STATES.TITLE) {
       player.reset();
       camera.reset();
@@ -191,6 +218,13 @@ export function initializeGame({ canvas, screenContainer }) {
   window.addEventListener("keydown", player.handleKeyDown);
   window.addEventListener("keyup", player.handleKeyUp);
   window.addEventListener("blur", player.clearKeys);
+  window.addEventListener("pointerdown", () => audioManager.initialize(), { once: true });
+  window.addEventListener("keydown", () => audioManager.initialize(), { once: true });
+  window.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLButtonElement) {
+      audioManager.playEffect("button");
+    }
+  }, true);
 
   let previousTimestamp = null;
   let animationFrameId = null;
@@ -212,6 +246,7 @@ export function initializeGame({ canvas, screenContainer }) {
 
       const enemy = enemies.checkPlayerCollision(player.state);
       if (enemy && player.takeDamage(enemy.x + enemy.width / 2)) {
+        audioManager.playEffect("enemyCollision");
         if (player.state.health === 0) {
           player.clearKeys();
           gameState.transition(GAME_STATES.GAME_OVER);
@@ -241,6 +276,7 @@ export function initializeGame({ canvas, screenContainer }) {
       window.removeEventListener("keydown", player.handleKeyDown);
       window.removeEventListener("keyup", player.handleKeyUp);
       window.removeEventListener("blur", player.clearKeys);
+      audioManager.cleanup();
       unsubscribe();
       canvasRenderer.destroy();
     },

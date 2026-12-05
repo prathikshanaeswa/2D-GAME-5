@@ -15,6 +15,7 @@ export const GAME_STATES = Object.freeze({
   LEVEL_COMPLETE: "level-complete",
   VICTORY: "victory",
   LEVEL_SELECT: "level-select",
+  AUDIO_SETTINGS: "audio-settings",
 });
 
 export const PLAYER_CONFIG = Object.freeze({

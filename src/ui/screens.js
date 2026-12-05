@@ -27,6 +27,71 @@ function createControlItem(label, keys) {
   return item;
 }
 
+function createAudioSettingsScreen({
+  preferences,
+  onSetAudioPreferences,
+  onReturnToTitle,
+}) {
+  const section = createElement("div", "audio-settings-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(createElement("p", "eyebrow", "Audio"));
+  const title = createElement("h1", "screen-title", "Sound settings");
+  title.id = "screen-title";
+  copy.append(title);
+
+  const controls = createElement("div", "audio-control-list");
+  const sliderConfigs = [
+    ["masterVolume", "Master volume"],
+    ["musicVolume", "Music volume"],
+    ["effectsVolume", "Sound effects"],
+  ];
+
+  for (const [key, label] of sliderConfigs) {
+    const row = createElement("label", "audio-control");
+    row.append(createElement("span", "audio-control-label", label));
+    const value = createElement(
+      "output",
+      "audio-control-value",
+      `${Math.round(preferences[key] * 100)}%`,
+    );
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.step = "1";
+    slider.value = String(Math.round(preferences[key] * 100));
+    slider.setAttribute("aria-label", label);
+    slider.addEventListener("input", () => {
+      const nextValue = Number(slider.value) / 100;
+      value.textContent = `${slider.value}%`;
+      preferences[key] = nextValue;
+      onSetAudioPreferences({ ...preferences });
+    });
+    row.append(value, slider);
+    controls.append(row);
+  }
+  copy.append(controls);
+
+  const action = createElement("div", "screen-action");
+  const muteButton = createButton(
+    preferences.muted ? "Unmute" : "Mute",
+    "button--secondary",
+    () => {
+      const muted = !preferences.muted;
+      preferences.muted = muted;
+      muteButton.textContent = muted ? "Unmute" : "Mute";
+      onSetAudioPreferences({ ...preferences, muted });
+    },
+  );
+  action.append(muteButton);
+  action.append(createButton("Back", "button--secondary", onReturnToTitle));
+
+  section.append(copy, action);
+  return section;
+}
+
 function createLevelSelectScreen({
   progress,
   onSelectLevel,
@@ -85,6 +150,7 @@ function createTitleScreen({
   onStart,
   onContinue,
   onOpenLevelSelect,
+  onOpenAudioSettings,
   onResetProgress,
   hasSavedProgress,
 }) {
@@ -121,6 +187,7 @@ function createTitleScreen({
     action.append(createButton("Continue", "button--secondary", onContinue));
   }
   action.append(createButton("Level select", "button--secondary", onOpenLevelSelect));
+  action.append(createButton("Audio settings", "button--secondary", onOpenAudioSettings));
   action.append(createButton("Reset progress", "button--secondary", onResetProgress));
   action.append(createElement("span", "action-note", "A new shift awaits"));
 
@@ -232,11 +299,14 @@ export function createScreens(container, {
   onStart,
   onContinue,
   onOpenLevelSelect,
+  onOpenAudioSettings,
   onSelectLevel,
   onReturnToTitle,
   onNextLevel,
   onRestartLevel,
   onResetProgress,
+  onSetAudioPreferences,
+  getAudioPreferences,
   getCurrentLevel,
   getProgress,
   hasSavedProgress,
@@ -263,11 +333,18 @@ export function createScreens(container, {
           onSelectLevel,
           onReturnToTitle,
         });
+      } else if (state === GAME_STATES.AUDIO_SETTINGS) {
+        screen = createAudioSettingsScreen({
+          preferences: getAudioPreferences(),
+          onSetAudioPreferences,
+          onReturnToTitle,
+        });
       } else {
         screen = createTitleScreen({
           onStart,
           onContinue,
           onOpenLevelSelect,
+          onOpenAudioSettings,
           onResetProgress,
           hasSavedProgress,
         });
