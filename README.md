@@ -31,5 +31,6 @@ No package manager, framework, or external runtime dependency is required.
 - Player animations include idle, running, facing direction, and jump poses.
 - Environment includes a grass-and-soil ground, stone and wooden platforms, steel ledges, hills, clouds, and trees.
 - The camera smoothly follows the player across a 1920-pixel world with bounded scrolling and parallax scenery.
+- Gold coins, blue gems, and purple bonus gems can be collected for score while the fixed HUD tracks progress.
 
 See [PHASE_01_DOCUMENTATION.md](./PHASE_01_DOCUMENTATION.md) for the architecture and planned development roadmap.

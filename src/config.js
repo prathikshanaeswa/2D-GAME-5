@@ -22,3 +22,9 @@ export const PLAYER_CONFIG = Object.freeze({
   gravity: 980,
   jumpSpeed: 430,
 });
+
+export const COLLECTIBLE_SCORES = Object.freeze({
+  coin: 10,
+  gem: 25,
+  bonus: 50,
+});

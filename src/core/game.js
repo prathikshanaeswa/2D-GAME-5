@@ -6,17 +6,39 @@ import { drawGrid } from "../rendering/grid.js";
 import { createScreens } from "../ui/screens.js";
 import { createPlayer } from "../entities/player.js";
 import { createCamera } from "./camera.js";
+import { createScoreManager } from "./score.js";
+import { createCollectibleSystem } from "../entities/collectibles.js";
 
 export function initializeGame({ canvas, screenContainer }) {
   const gameState = createGameState();
   const player = createPlayer();
   const camera = createCamera();
+  const scoreManager = createScoreManager();
+  const collectibles = createCollectibleSystem(scoreManager);
+  let elapsedSeconds = 0;
   const drawGameScene = (context) => {
     drawElevatorScene(context, camera.x);
     if (gameState.get() === GAME_STATES.PLAYING) {
       context.save();
       context.translate(-camera.x, 0);
+      collectibles.draw(context, elapsedSeconds);
       player.draw(context);
+      context.restore();
+
+      const score = scoreManager.state;
+      context.save();
+      context.fillStyle = "rgb(20 24 21 / 88%)";
+      context.fillRect(18, 18, 230, 62);
+      context.strokeStyle = "rgb(230 173 77 / 70%)";
+      context.lineWidth = 1;
+      context.strokeRect(18.5, 18.5, 229, 61);
+      context.fillStyle = "#f0eadc";
+      context.font = "700 16px Segoe UI, sans-serif";
+      context.fillText(`SCORE  ${score.score}`, 32, 43);
+      context.fillStyle = "#f2c35b";
+      context.fillText(`COINS  ${score.coins}`, 32, 65);
+      context.fillStyle = "#67aebd";
+      context.fillText(`GEMS  ${score.gems}`, 142, 65);
       context.restore();
     }
     drawGrid(context, camera.x);
@@ -30,6 +52,9 @@ export function initializeGame({ canvas, screenContainer }) {
     if (state === GAME_STATES.TITLE) {
       player.reset();
       camera.reset();
+      scoreManager.reset();
+      collectibles.reset();
+      elapsedSeconds = 0;
     }
     screens.render(state);
     canvasRenderer.redraw();
@@ -55,6 +80,8 @@ export function initializeGame({ canvas, screenContainer }) {
     if (gameState.get() === GAME_STATES.PLAYING) {
       player.update(deltaSeconds);
       camera.follow(player.state, deltaSeconds);
+      elapsedSeconds += deltaSeconds;
+      collectibles.update(deltaSeconds, player.state, elapsedSeconds);
     }
 
     canvasRenderer.redraw();
