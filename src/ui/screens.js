@@ -76,10 +76,10 @@ function createPlaceholderScreen(onReturnToTitle) {
     createElement(
       "p",
       "screen-description",
-      "The game foundation is ready. Mirror controls, collectors, and level objectives will arrive in a later phase.",
+      "Move through the training bay and test the player movement system.",
     ),
   );
-  copy.append(createElement("span", "placeholder-tag", "Gameplay prototype"));
+  copy.append(createElement("span", "placeholder-tag", "Movement test"));
 
   const action = createElement("div", "screen-action");
   action.append(

@@ -1,6 +1,6 @@
 # Silo-Chute Heliostat
 
-A responsive HTML5 Canvas foundation for a 2D light-routing puzzle game. The current build contains an illustrated title screen and a placeholder screen; gameplay mechanics are not implemented yet.
+A responsive HTML5 Canvas foundation for a 2D light-routing puzzle game. The build includes the illustrated title screen, movement training screen, and an animated player character.
 
 ## Run locally
 
@@ -26,6 +26,8 @@ No package manager, framework, or external runtime dependency is required.
 - Responsive 16:9 display scaling with high-DPI backing-store support.
 - Vanilla JavaScript ES modules.
 - Title screen with accessible start button and control reference.
-- Start button transitions to a non-interactive placeholder screen.
+- Start button transitions to the playable movement training screen.
+- Player movement uses A/D or arrow keys, with Space for jumping.
+- Player animations include idle, running, facing direction, and jump poses.
 
 See [PHASE_01_DOCUMENTATION.md](./PHASE_01_DOCUMENTATION.md) for the architecture and planned development roadmap.

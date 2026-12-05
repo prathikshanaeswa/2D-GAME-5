@@ -11,3 +11,13 @@ export const GAME_STATES = Object.freeze({
   TITLE: "title",
   PLAYING: "playing",
 });
+
+export const PLAYER_CONFIG = Object.freeze({
+  width: 30,
+  height: 54,
+  acceleration: 1500,
+  deceleration: 1900,
+  maxRunSpeed: 210,
+  gravity: 980,
+  jumpSpeed: 430,
+});
