@@ -66,4 +66,4 @@ There is no project test runner available in this environment, so targeted brows
 ## Git commits
 
 - Feature implementation: `edb2c82a34dbe8abb684b59ebb7ac63ace072ed8` — `feat: improve centralized audio and gameplay feedback`
-- Documentation commit: recorded in the follow-up documentation update.
+- Documentation commit: `563cf29696f8ef9fd0094a9a05fc27d4716c3a23` — `docs: add phase 23 audio system documentation`
