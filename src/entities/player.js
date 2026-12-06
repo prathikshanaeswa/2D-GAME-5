@@ -8,7 +8,11 @@ function overlapOnX(player, surface) {
   );
 }
 
-export function createPlayer({ onJump = () => {}, onDamage = () => {} } = {}) {
+export function createPlayer({
+  onJump = () => {},
+  onDamage = () => {},
+  onAttack = () => {},
+} = {}) {
   let spawn = Object.freeze({
     x: 75,
     y: 472 - PLAYER_CONFIG.height,
@@ -33,6 +37,9 @@ export function createPlayer({ onJump = () => {}, onDamage = () => {} } = {}) {
     health: 3,
     invulnerabilityTime: 0,
     damageFlashTime: 0,
+    attackTime: 0,
+    attackCooldown: 0,
+    attackId: 0,
   };
 
   function reset() {
@@ -48,6 +55,9 @@ export function createPlayer({ onJump = () => {}, onDamage = () => {} } = {}) {
     player.health = 3;
     player.invulnerabilityTime = 0;
     player.damageFlashTime = 0;
+    player.attackTime = 0;
+    player.attackCooldown = 0;
+    player.attackId = 0;
     keys.clear();
   }
 
@@ -88,9 +98,28 @@ export function createPlayer({ onJump = () => {}, onDamage = () => {} } = {}) {
   }
 
   function onKeyDown(event) {
-    const controls = ["KeyA", "KeyD", "ArrowLeft", "ArrowRight", "Space"];
+    const controls = [
+      "KeyA",
+      "KeyD",
+      "ArrowLeft",
+      "ArrowRight",
+      "Space",
+      "KeyJ",
+      "KeyX",
+    ];
     if (controls.includes(event.code) || jumpKeys.has(event.key)) {
       event.preventDefault();
+    }
+
+    if (
+      (event.code === "KeyJ" || event.code === "KeyX") &&
+      !event.repeat &&
+      player.attackCooldown === 0
+    ) {
+      player.attackTime = 0.22;
+      player.attackCooldown = 0.38;
+      player.attackId += 1;
+      onAttack();
     }
 
     if (
@@ -131,6 +160,8 @@ export function createPlayer({ onJump = () => {}, onDamage = () => {} } = {}) {
       0,
       player.damageFlashTime - delta,
     );
+    player.attackTime = Math.max(0, player.attackTime - delta);
+    player.attackCooldown = Math.max(0, player.attackCooldown - delta);
     const left = keys.has("KeyA") || keys.has("ArrowLeft");
     const right = keys.has("KeyD") || keys.has("ArrowRight");
     const direction = Number(right) - Number(left);
@@ -293,6 +324,17 @@ export function createPlayer({ onJump = () => {}, onDamage = () => {} } = {}) {
     context.moveTo(11, 21);
     context.lineTo(17 + armSwing * 3, 33);
     context.stroke();
+
+    if (player.attackTime > 0) {
+      context.save();
+      context.globalAlpha = Math.min(1, player.attackTime / 0.11);
+      context.strokeStyle = "#f4d184";
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(14, 28, 22, -1.15, 1.15);
+      context.stroke();
+      context.restore();
+    }
 
     context.restore();
 

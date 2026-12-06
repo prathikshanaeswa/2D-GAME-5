@@ -175,9 +175,9 @@ function createTitleScreen({
 
   const controls = createElement("ul", "control-strip");
   controls.append(
-    createControlItem("Rotate", "Q / E"),
-    createControlItem("Select", "← / →"),
-    createControlItem("Wait", "SPACE"),
+    createControlItem("Move", "A / D"),
+    createControlItem("Jump", "SPACE"),
+    createControlItem("Attack", "J / X"),
   );
   copy.append(controls);
 
@@ -209,7 +209,7 @@ function createPlaceholderScreen(onReturnToTitle, level) {
     createElement(
       "p",
       "screen-description",
-      "Move across the larger world, collect coins and gems, and cross the stone, wood, and steel platforms.",
+      "Move across the world, collect coins and gems, avoid patrolling enemies, and attack with J or X when they get close.",
     ),
   );
   copy.append(createElement("span", "placeholder-tag", "Environment test"));

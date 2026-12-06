@@ -163,6 +163,9 @@ export function createAudioManager(storage = window.localStorage) {
         scheduleTone({ frequency: 1320, duration: 0.12, volume: 0.08, delay: 0.08 });
       },
       jump: () => scheduleTone({ frequency: 310, duration: 0.12, volume: 0.08, type: "triangle" }),
+      playerAttack: () => scheduleTone({ frequency: 250, duration: 0.09, volume: 0.1, type: "triangle" }),
+      enemyHit: () => scheduleTone({ frequency: 185, duration: 0.1, volume: 0.11, type: "square" }),
+      enemyDefeated: () => scheduleTone({ frequency: 360, duration: 0.16, volume: 0.1, type: "triangle" }),
       damage: () => scheduleTone({ frequency: 145, duration: 0.22, volume: 0.16, type: "sawtooth" }),
       enemyCollision: () => scheduleTone({ frequency: 110, duration: 0.18, volume: 0.14, type: "square" }),
       levelComplete: () => {

@@ -20,13 +20,30 @@ export function initializeGame({ canvas, screenContainer }) {
   const player = createPlayer({
     onJump: () => audioManager.playEffect("jump"),
     onDamage: () => audioManager.playEffect("damage"),
+    onAttack: () => audioManager.playEffect("playerAttack"),
   });
   const camera = createCamera();
   const scoreManager = createScoreManager();
   const collectibles = createCollectibleSystem(scoreManager, (type) => {
     audioManager.playEffect(type === "bonus" ? "bonus" : type === "gem" ? "gem" : "coin");
   });
-  const enemies = createEnemySystem();
+  function damagePlayer(sourceX) {
+    if (!player.takeDamage(sourceX)) {
+      return;
+    }
+
+    audioManager.playEffect("enemyCollision");
+    if (player.state.health === 0) {
+      player.clearKeys();
+      gameState.transition(GAME_STATES.GAME_OVER);
+    }
+  }
+
+  const enemies = createEnemySystem({
+    onAttack: (enemy) => damagePlayer(enemy.x + enemy.width / 2),
+    onHit: () => audioManager.playEffect("enemyHit"),
+    onDeath: () => audioManager.playEffect("enemyDefeated"),
+  });
   const levelManager = createLevelManager();
   const progressManager = createProgressManager();
   let levelStartScore = { score: 0, coins: 0, gems: 0 };
@@ -242,18 +259,17 @@ export function initializeGame({ canvas, screenContainer }) {
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
-      enemies.update(deltaSeconds);
+      enemies.update(deltaSeconds, player.state);
 
       const enemy = enemies.checkPlayerCollision(player.state);
-      if (enemy && player.takeDamage(enemy.x + enemy.width / 2)) {
-        audioManager.playEffect("enemyCollision");
-        if (player.state.health === 0) {
-          player.clearKeys();
-          gameState.transition(GAME_STATES.GAME_OVER);
-        }
+      if (enemy) {
+        damagePlayer(enemy.x + enemy.width / 2);
       }
 
-      if (goalOverlapsPlayer(player.state, levelManager.currentLevel.goal)) {
+      if (
+        gameState.get() === GAME_STATES.PLAYING &&
+        goalOverlapsPlayer(player.state, levelManager.currentLevel.goal)
+      ) {
         player.clearKeys();
         completeCurrentLevel();
         if (levelManager.isFinalLevel) {
