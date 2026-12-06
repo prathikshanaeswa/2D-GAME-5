@@ -106,5 +106,6 @@ performed.
 
 - Feature: `68bb1fb3aa3713b2031c97ca916b02907ffe6cbd`
   (`feat: improve enemy AI and environmental awareness`)
-- Documentation: hash will be recorded in the follow-up documentation
-  hash-recording commit.
+- Documentation: `8c51fdd78c47add17e404c42945578c718425a30`
+  (`docs: add phase 19 implementation and testing documentation`), recorded
+  by the follow-up documentation hash-recording commit.
