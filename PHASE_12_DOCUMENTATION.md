@@ -43,4 +43,4 @@ The browser/runtime checks passed. A complete manual playthrough of all ten leve
 ## Git commit details
 
 - Primary commit message: `feat(phase-12): implement enemy AI and behaviour system`
-- Primary commit hash: recorded after the Phase 12 implementation commit.
+- Primary commit hash: `11811e3`
