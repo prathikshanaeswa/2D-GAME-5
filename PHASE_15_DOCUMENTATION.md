@@ -73,4 +73,4 @@ A Canvas2D readback performance warning occurred during a test-only pixel-sampli
 ## Git commits
 
 - Implementation — `feat(phase-15): add boss rewards and progression system`: `66732304dc06b43998a19a9cf8a2ef0a6d545abe`.
-- Documentation — `docs(phase-15): document boss rewards and progression`: pending.
+- Documentation — `docs(phase-15): document boss rewards and progression`: `753b6d2acafdd5dca58ed7e36a6b07b8cb40d048`.
