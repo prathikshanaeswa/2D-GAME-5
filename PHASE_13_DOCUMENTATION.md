@@ -76,4 +76,4 @@ A complete manual playthrough of all ten levels was not performed.
 ## Git commit details
 
 - Commit message: `feat(phase-13): add enemy types and progressive difficulty`
-- Commit hash: recorded after the Phase 13 implementation commit.
+- Commit hash: `0643fbd`
