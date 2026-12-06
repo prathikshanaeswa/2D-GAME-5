@@ -31,5 +31,12 @@ export function createScoreManager() {
 
       score += COLLECTIBLE_SCORES[type] || 0;
     },
+
+    addPoints(points) {
+      if (!Number.isSafeInteger(points) || points <= 0) {
+        throw new RangeError("Score rewards must be positive safe integers.");
+      }
+      score += points;
+    },
   };
 }

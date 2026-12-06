@@ -50,6 +50,7 @@
 }
 
 .game-shell {
+  position: relative;
   width: min(960px, calc(100% - 48px));
   margin: clamp(24px, 5vh, 52px) auto 28px;
 }
@@ -74,6 +75,63 @@
 
 .screen-ui {
   margin-top: 16px;
+}
+
+.screen-ui--overlay {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  pointer-events: none;
+}
+
+.boss-intro-card {
+  width: min(78%, 680px);
+  padding: clamp(18px, 4vw, 36px);
+  border: 1px solid rgb(230 173 77 / 74%);
+  background:
+    radial-gradient(ellipse at 50% 0, rgb(142 89 43 / 34%), transparent 72%),
+    rgb(23 25 21 / 91%);
+  box-shadow: 0 18px 56px rgb(0 0 0 / 54%);
+  text-align: center;
+  animation: boss-intro-reveal 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.boss-intro-card .eyebrow {
+  margin-bottom: 12px;
+  color: #ffd27b;
+}
+
+.boss-intro-title {
+  margin: 0;
+  color: #f0eadc;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.7rem, 5vw, 3.2rem);
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  text-shadow: 0 0 24px rgb(230 173 77 / 35%);
+}
+
+.boss-intro-subtitle {
+  margin: 12px 0 0;
+  color: #c1bdaf;
+  font-size: clamp(0.7rem, 1.8vw, 0.92rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@keyframes boss-intro-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .game-footer {
@@ -113,6 +171,10 @@
     border-radius: 2px;
   }
 
+  .boss-intro-card {
+    width: 88%;
+  }
+
   .game-footer {
     flex-direction: column;
     gap: 7px;
@@ -127,5 +189,9 @@
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .boss-intro-card {
+    animation: none;
   }
 }

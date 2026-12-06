@@ -165,6 +165,17 @@ export const LEVELS = Object.freeze([
     id: 10, name: "Ultimate Challenge", theme: "final", worldWidth: 1920,
     spawn: { x: 75, y: 418 },
     goal: { x: 1810, y: 412, width: 44, height: 60 },
+    boss: {
+      id: "grain-warden",
+      name: "The Grain Warden",
+      x: 1635,
+      y: 386,
+      width: 90,
+      height: 86,
+      triggerX: 1475,
+      maxHealth: 14,
+      rewardPoints: 500,
+    },
     platforms: [
       { x: 150, y: 380, width: 120, height: 16, type: "crystal" },
       { x: 350, y: 320, width: 120, height: 16, type: "stone" },

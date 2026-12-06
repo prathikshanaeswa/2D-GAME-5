@@ -9,8 +9,10 @@ import { createCamera } from "./camera.js";
 import { createScoreManager } from "./score.js";
 import { createCollectibleSystem } from "../entities/collectibles.js";
 import { createEnemySystem } from "../entities/enemies.js";
+import { createBossSystem } from "../entities/boss.js";
 import { createLevelManager } from "./levelManager.js";
 import { createProgressManager } from "./progressManager.js";
+import { createRewardManager } from "./rewardManager.js";
 import { createAudioManager } from "./audioManager.js";
 
 export function initializeGame({ canvas, screenContainer }) {
@@ -24,9 +26,12 @@ export function initializeGame({ canvas, screenContainer }) {
   });
   const camera = createCamera();
   const scoreManager = createScoreManager();
+  const progressManager = createProgressManager();
+  const rewardManager = createRewardManager(progressManager, scoreManager);
   const collectibles = createCollectibleSystem(scoreManager, (type) => {
     audioManager.playEffect(type === "bonus" ? "bonus" : type === "gem" ? "gem" : "coin");
   });
+  let bossRewardSummary = null;
   function damagePlayer(sourceX) {
     if (!player.takeDamage(sourceX)) {
       return;
@@ -44,17 +49,44 @@ export function initializeGame({ canvas, screenContainer }) {
     onHit: () => audioManager.playEffect("enemyHit"),
     onDeath: () => audioManager.playEffect("enemyDefeated"),
   });
+  const boss = createBossSystem({
+    onAttack: (attacker, type, hitsPlayer) => {
+      audioManager.playEffect(
+        type === "ground-slam" ? "bossGroundSlam" : "bossGrainBurst",
+      );
+      if (hitsPlayer) {
+        damagePlayer(attacker.x + attacker.width / 2);
+      }
+    },
+    onHit: () => audioManager.playEffect("bossHit"),
+    onDefeat: (defeatedBoss) => {
+      player.setControlsEnabled(false);
+      const reward = rewardManager.awardOnce(
+        defeatedBoss.id,
+        defeatedBoss.rewardPoints,
+      );
+      bossRewardSummary = {
+        bossName: defeatedBoss.name,
+        rewardPoints: defeatedBoss.rewardPoints,
+        awarded: reward.awarded,
+        totalRewardPoints: reward.totalRewardPoints,
+      };
+      audioManager.playEffect("bossDefeated");
+    },
+  });
   const levelManager = createLevelManager();
-  const progressManager = createProgressManager();
   let levelStartScore = { score: 0, coins: 0, gems: 0 };
   let elapsedSeconds = 0;
 
   function configureCurrentLevel({ resetProgress = false } = {}) {
     const level = levelManager.currentLevel;
     player.configureLevel(level);
+    player.setControlsEnabled(true);
     camera.configureWorld(level.worldWidth);
     collectibles.configureLevel(level);
     enemies.configureLevel(level);
+    boss.configureLevel(level);
+    bossRewardSummary = null;
     elapsedSeconds = 0;
     if (resetProgress) {
       scoreManager.restore(levelStartScore);
@@ -71,6 +103,11 @@ export function initializeGame({ canvas, screenContainer }) {
 
   function continueCampaign() {
     audioManager.playEffect("levelSelect");
+    if (progressManager.state.campaignCompleted) {
+      gameState.transition(GAME_STATES.VICTORY);
+      return;
+    }
+
     const nextLevelId = progressManager.state.highestUnlockedLevel;
     levelManager.loadLevel(nextLevelId - 1);
     scoreManager.reset();
@@ -92,7 +129,7 @@ export function initializeGame({ canvas, screenContainer }) {
   }
 
   function resetProgress() {
-    if (!window.confirm("Reset all level progress and saved best scores?")) {
+    if (!window.confirm("Reset all level progress, best scores, and boss rewards?")) {
       return false;
     }
     progressManager.reset();
@@ -106,7 +143,9 @@ export function initializeGame({ canvas, screenContainer }) {
 
   function completeCurrentLevel() {
     const level = levelManager.currentLevel;
-    progressManager.completeLevel(level.id, scoreManager.state.score);
+    if (!progressManager.completeLevel(level.id, scoreManager.state.score)) {
+      throw new Error(`Level ${level.id} cannot be completed before it is unlocked.`);
+    }
   }
 
   function loadNextLevel() {
@@ -134,6 +173,10 @@ export function initializeGame({ canvas, screenContainer }) {
     );
   }
 
+  function continueAfterBossReward() {
+    gameState.transition(GAME_STATES.VICTORY);
+  }
+
   function drawGoal(context, level) {
     context.save();
     context.translate(level.goal.x, level.goal.y);
@@ -153,11 +196,18 @@ export function initializeGame({ canvas, screenContainer }) {
 
   const drawGameScene = (context) => {
     drawElevatorScene(context, camera.x, levelManager.currentLevel);
-    if (gameState.get() === GAME_STATES.PLAYING) {
+    const state = gameState.get();
+    const shouldDrawGameplay = [
+      GAME_STATES.PLAYING,
+      GAME_STATES.BOSS_INTRO,
+      GAME_STATES.BOSS_REWARD,
+    ].includes(state);
+    if (shouldDrawGameplay) {
       context.save();
       context.translate(-camera.x, 0);
       collectibles.draw(context, elapsedSeconds);
       enemies.draw(context);
+      boss.draw(context);
       drawGoal(context, levelManager.currentLevel);
       player.draw(context);
       context.restore();
@@ -181,6 +231,9 @@ export function initializeGame({ canvas, screenContainer }) {
       context.fillStyle = "#e4d7bd";
       context.fillText(`LEVEL  ${levelManager.currentLevel.id}/${levelManager.count}`, 32, 85);
       context.restore();
+      if (state !== GAME_STATES.BOSS_REWARD) {
+        boss.drawHealthBar(context);
+      }
     }
     drawGrid(context, camera.x);
   };
@@ -196,11 +249,14 @@ export function initializeGame({ canvas, screenContainer }) {
     onReturnToTitle: () => gameState.transition(GAME_STATES.TITLE),
     onNextLevel: loadNextLevel,
     onRestartLevel: restartCurrentLevel,
+    onBossRewardContinue: continueAfterBossReward,
     onResetProgress: resetProgress,
     onOpenAudioSettings: () => gameState.transition(GAME_STATES.AUDIO_SETTINGS),
     onSetAudioPreferences: (preferences) => audioManager.setPreferences(preferences),
     getAudioPreferences: () => audioManager.state,
     getCurrentLevel: () => levelManager.currentLevel,
+    getBoss: () => boss.state,
+    getBossRewardSummary: () => bossRewardSummary,
     getProgress: () => progressManager.state,
     hasSavedProgress: () => progressManager.hasSavedProgress(),
   });
@@ -208,6 +264,10 @@ export function initializeGame({ canvas, screenContainer }) {
     if (state === GAME_STATES.GAME_OVER) {
       audioManager.stopMusic();
       audioManager.playEffect("gameOver");
+    } else if (state === GAME_STATES.BOSS_INTRO) {
+      audioManager.playEffect("bossIntro");
+    } else if (state === GAME_STATES.BOSS_REWARD) {
+      audioManager.stopMusic();
     } else if (state === GAME_STATES.LEVEL_COMPLETE) {
       audioManager.playEffect("levelComplete");
     } else if (state === GAME_STATES.VICTORY) {
@@ -254,29 +314,63 @@ export function initializeGame({ canvas, screenContainer }) {
     const deltaSeconds = (timestamp - previousTimestamp) / 1000;
     previousTimestamp = timestamp;
 
-    if (gameState.get() === GAME_STATES.PLAYING) {
+    const state = gameState.get();
+    if (state === GAME_STATES.PLAYING) {
       player.update(deltaSeconds);
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
-      enemies.update(deltaSeconds, player.state);
 
-      const enemy = enemies.checkPlayerCollision(player.state);
-      if (enemy) {
-        damagePlayer(enemy.x + enemy.width / 2);
+      if (boss.beginIntroduction(player.state)) {
+        player.setControlsEnabled(false);
+        player.clearKeys();
+        gameState.transition(GAME_STATES.BOSS_INTRO);
       }
 
-      if (
-        gameState.get() === GAME_STATES.PLAYING &&
-        goalOverlapsPlayer(player.state, levelManager.currentLevel.goal)
-      ) {
-        player.clearKeys();
-        completeCurrentLevel();
-        if (levelManager.isFinalLevel) {
-          gameState.transition(GAME_STATES.VICTORY);
-        } else {
-          gameState.transition(GAME_STATES.LEVEL_COMPLETE);
+      if (gameState.get() === GAME_STATES.PLAYING) {
+        if (boss.state?.phase !== "defeated") {
+          enemies.update(deltaSeconds, player.state);
         }
+
+        const bossDefeatAnimationComplete =
+          gameState.get() === GAME_STATES.PLAYING &&
+          boss.update(deltaSeconds, player.state);
+        if (bossDefeatAnimationComplete) {
+          player.clearKeys();
+          completeCurrentLevel();
+          gameState.transition(GAME_STATES.BOSS_REWARD);
+        }
+
+        if (gameState.get() === GAME_STATES.PLAYING && boss.state?.phase !== "defeated") {
+          const enemy = enemies.checkPlayerCollision(player.state);
+          if (enemy) {
+            damagePlayer(enemy.x + enemy.width / 2);
+          }
+
+          const bossCollision = boss.checkPlayerCollision(player.state);
+          if (bossCollision) {
+            damagePlayer(bossCollision.x + bossCollision.width / 2);
+          }
+        }
+
+        if (
+          gameState.get() === GAME_STATES.PLAYING &&
+          !boss.state &&
+          goalOverlapsPlayer(player.state, levelManager.currentLevel.goal)
+        ) {
+          player.clearKeys();
+          completeCurrentLevel();
+          if (levelManager.isFinalLevel) {
+            gameState.transition(GAME_STATES.VICTORY);
+          } else {
+            gameState.transition(GAME_STATES.LEVEL_COMPLETE);
+          }
+        }
+      }
+    } else if (state === GAME_STATES.BOSS_INTRO) {
+      if (boss.updateIntroduction(deltaSeconds)) {
+        player.setControlsEnabled(true);
+        gameState.transition(GAME_STATES.PLAYING);
       }
     }
 

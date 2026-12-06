@@ -231,6 +231,60 @@ function createPlaceholderScreen(onReturnToTitle, level) {
   return section;
 }
 
+function createBossIntroScreen(boss) {
+  const section = createElement("div", "boss-intro-card");
+  section.setAttribute("aria-labelledby", "boss-intro-title");
+  section.append(createElement("p", "eyebrow", "Final encounter"));
+  const title = createElement("h1", "boss-intro-title", boss.name);
+  title.id = "boss-intro-title";
+  section.append(title);
+  section.append(
+    createElement("p", "boss-intro-subtitle", "The grainworks guardian stands in your path"),
+  );
+  return section;
+}
+
+function createBossRewardScreen(level, summary, onContinue) {
+  const section = createElement("div", "screen-card boss-reward-card");
+  section.setAttribute("aria-labelledby", "boss-reward-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(
+    createElement("p", "eyebrow", `Level ${level.id} complete · Campaign finale`),
+  );
+  const title = createElement("h1", "screen-title", `${summary.bossName} defeated`);
+  title.id = "boss-reward-title";
+  copy.append(title);
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      `${level.name} is complete. The final guardian has fallen.`,
+    ),
+  );
+  copy.append(
+    createElement(
+      "p",
+      "boss-reward-amount",
+      summary.awarded
+        ? `Reward earned: +${summary.rewardPoints} points`
+        : `Reward already claimed: ${summary.rewardPoints} points`,
+    ),
+  );
+  copy.append(
+    createElement(
+      "p",
+      "boss-reward-total",
+      `Saved boss rewards: ${summary.totalRewardPoints} points`,
+    ),
+  );
+
+  const action = createElement("div", "screen-action");
+  action.append(createButton("Continue", "button--primary", onContinue));
+  section.append(copy, action);
+  return section;
+}
+
 function createGameOverScreen(onReturnToTitle) {
   const section = createElement("div", "screen-card");
   section.setAttribute("aria-labelledby", "screen-title");
@@ -312,17 +366,40 @@ export function createScreens(container, {
   onReturnToTitle,
   onNextLevel,
   onRestartLevel,
+  onBossRewardContinue,
   onResetProgress,
   onSetAudioPreferences,
   getAudioPreferences,
   getCurrentLevel,
+  getBoss,
+  getBossRewardSummary,
   getProgress,
   hasSavedProgress,
 }) {
   return {
     render(state) {
       let screen;
-      if (state === GAME_STATES.PLAYING) {
+      container.classList.toggle(
+        "screen-ui--overlay",
+        state === GAME_STATES.BOSS_INTRO,
+      );
+      if (state === GAME_STATES.BOSS_INTRO) {
+        const boss = getBoss();
+        if (!boss) {
+          throw new Error("Boss introduction requires an active boss.");
+        }
+        screen = createBossIntroScreen(boss);
+      } else if (state === GAME_STATES.BOSS_REWARD) {
+        const summary = getBossRewardSummary();
+        if (!summary) {
+          throw new Error("Boss reward screen requires a completed boss reward.");
+        }
+        screen = createBossRewardScreen(
+          getCurrentLevel(),
+          summary,
+          onBossRewardContinue,
+        );
+      } else if (state === GAME_STATES.PLAYING) {
         screen = createPlaceholderScreen(onReturnToTitle, getCurrentLevel());
       } else if (state === GAME_STATES.GAME_OVER) {
         screen = createGameOverScreen(onReturnToTitle);

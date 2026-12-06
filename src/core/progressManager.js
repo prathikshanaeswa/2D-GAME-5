@@ -1,28 +1,30 @@
 const STORAGE_KEY = "silo-heliostat.progress.v1";
+const CURRENT_VERSION = 2;
 
 function createDefaultProgress() {
   return {
-    version: 1,
+    version: CURRENT_VERSION,
     highestUnlockedLevel: 1,
     completedLevelIds: [],
     campaignCompleted: false,
     bestScores: {},
+    earnedRewards: {},
   };
 }
 
-function isValidProgress(value) {
+function normalizeProgress(value) {
   if (!value || typeof value !== "object") {
-    return false;
+    return null;
   }
 
   if (
-    value.version !== 1 ||
+    (value.version !== 1 && value.version !== CURRENT_VERSION) ||
     !Number.isInteger(value.highestUnlockedLevel) ||
     value.highestUnlockedLevel < 1 ||
     value.highestUnlockedLevel > 10 ||
     !Array.isArray(value.completedLevelIds)
   ) {
-    return false;
+    return null;
   }
 
   if (
@@ -31,53 +33,130 @@ function isValidProgress(value) {
     ) ||
     typeof value.campaignCompleted !== "boolean" ||
     !value.bestScores ||
-    typeof value.bestScores !== "object"
+    typeof value.bestScores !== "object" ||
+    Array.isArray(value.bestScores)
   ) {
-    return false;
+    return null;
   }
 
-  return true;
+  const bestScores = {};
+  for (const [levelId, score] of Object.entries(value.bestScores)) {
+    if (
+      !/^(?:[1-9]|10)$/.test(levelId) ||
+      !Number.isFinite(score) ||
+      score < 0
+    ) {
+      return null;
+    }
+    bestScores[levelId] = score;
+  }
+
+  const earnedRewards = value.version === 1 ? {} : value.earnedRewards;
+  if (
+    !earnedRewards ||
+    typeof earnedRewards !== "object" ||
+    Array.isArray(earnedRewards)
+  ) {
+    return null;
+  }
+
+  for (const [rewardId, points] of Object.entries(earnedRewards)) {
+    if (
+      !/^[a-z0-9][a-z0-9-]*$/.test(rewardId) ||
+      !Number.isSafeInteger(points) ||
+      points < 0
+    ) {
+      return null;
+    }
+  }
+
+  const totalRewardPoints = Object.values(earnedRewards).reduce(
+    (total, points) => total + points,
+    0,
+  );
+  if (!Number.isSafeInteger(totalRewardPoints)) {
+    return null;
+  }
+
+  return {
+    version: CURRENT_VERSION,
+    highestUnlockedLevel: value.highestUnlockedLevel,
+    completedLevelIds: [...new Set(value.completedLevelIds)],
+    campaignCompleted: value.campaignCompleted,
+    bestScores,
+    earnedRewards: { ...earnedRewards },
+  };
 }
 
-export function createProgressManager(storage = window.localStorage) {
+export function createProgressManager(storage) {
+  if (storage === undefined) {
+    try {
+      storage = window.localStorage;
+    } catch (error) {
+      console.warn("Progress storage is unavailable.", error);
+    }
+  }
+
   let progress = createDefaultProgress();
 
   function load() {
+    let saved;
     try {
-      const saved = storage.getItem(STORAGE_KEY);
-      if (!saved) {
-        return progress;
-      }
+      saved = storage?.getItem(STORAGE_KEY);
+    } catch (error) {
+      console.warn("Saved progress could not be read.", error);
+      return progress;
+    }
 
-      const parsed = JSON.parse(saved);
-      progress = isValidProgress(parsed)
-        ? {
-            ...createDefaultProgress(),
-            ...parsed,
-            completedLevelIds: [...new Set(parsed.completedLevelIds)],
-            bestScores: { ...parsed.bestScores },
-          }
-        : createDefaultProgress();
-    } catch {
-      progress = createDefaultProgress();
+    if (!saved) {
+      return progress;
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(saved);
+    } catch (error) {
+      console.warn("Saved progress is not valid JSON.", error);
+      return progress;
+    }
+
+    const normalized = normalizeProgress(parsed);
+    if (!normalized) {
+      console.warn("Saved progress has an unsupported or invalid format.");
+      return progress;
+    }
+
+    progress = normalized;
+    if (parsed.version !== CURRENT_VERSION) {
+      save();
     }
     return progress;
   }
 
   function save() {
+    if (!storage) {
+      return false;
+    }
+
     try {
       storage.setItem(STORAGE_KEY, JSON.stringify(progress));
-    } catch {
-      // Storage may be unavailable in private or restricted browser contexts.
+      return true;
+    } catch (error) {
+      console.warn("Progress could not be saved because storage is unavailable.", error);
+      return false;
     }
   }
 
   function reset() {
     progress = createDefaultProgress();
+    if (!storage) {
+      return;
+    }
+
     try {
       storage.removeItem(STORAGE_KEY);
-    } catch {
-      // Storage may be unavailable in private or restricted browser contexts.
+    } catch (error) {
+      console.warn("Saved progress could not be removed.", error);
     }
   }
 
@@ -89,6 +168,11 @@ export function createProgressManager(storage = window.localStorage) {
         ...progress,
         completedLevelIds: [...progress.completedLevelIds],
         bestScores: { ...progress.bestScores },
+        earnedRewards: { ...progress.earnedRewards },
+        totalRewardPoints: Object.values(progress.earnedRewards).reduce(
+          (total, points) => total + points,
+          0,
+        ),
       };
     },
 
@@ -96,12 +180,17 @@ export function createProgressManager(storage = window.localStorage) {
       return (
         progress.highestUnlockedLevel > 1 ||
         progress.completedLevelIds.length > 0 ||
-        progress.campaignCompleted
+        progress.campaignCompleted ||
+        Object.keys(progress.earnedRewards).length > 0
       );
     },
 
     isLevelUnlocked(levelId) {
-      return levelId <= progress.highestUnlockedLevel;
+      return (
+        Number.isInteger(levelId) &&
+        levelId >= 1 &&
+        levelId <= progress.highestUnlockedLevel
+      );
     },
 
     isLevelCompleted(levelId) {
@@ -109,8 +198,13 @@ export function createProgressManager(storage = window.localStorage) {
     },
 
     completeLevel(levelId, score) {
-      if (!Number.isInteger(levelId) || levelId < 1 || levelId > 10) {
-        return;
+      if (
+        !Number.isInteger(levelId) ||
+        levelId < 1 ||
+        levelId > 10 ||
+        levelId > progress.highestUnlockedLevel
+      ) {
+        return false;
       }
 
       if (!progress.completedLevelIds.includes(levelId)) {
@@ -133,6 +227,29 @@ export function createProgressManager(storage = window.localStorage) {
       }
 
       save();
+      return true;
+    },
+
+    claimReward(rewardId, points) {
+      if (
+        typeof rewardId !== "string" ||
+        !/^[a-z0-9][a-z0-9-]*$/.test(rewardId) ||
+        !Number.isSafeInteger(points) ||
+        points <= 0 ||
+        !Number.isSafeInteger(
+          Object.values(progress.earnedRewards).reduce(
+            (total, earnedPoints) => total + earnedPoints,
+            0,
+          ) + points,
+        ) ||
+        Object.prototype.hasOwnProperty.call(progress.earnedRewards, rewardId)
+      ) {
+        return false;
+      }
+
+      progress.earnedRewards[rewardId] = points;
+      save();
+      return true;
     },
 
     reset,

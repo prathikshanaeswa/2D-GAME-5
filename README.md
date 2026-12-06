@@ -33,10 +33,11 @@ No package manager, framework, or external runtime dependency is required.
 - The camera smoothly follows the player across a 1920-pixel world with bounded scrolling and parallax scenery.
 - Gold coins, blue gems, and purple bonus gems can be collected for score while the fixed HUD tracks progress.
 - Walker, fast, heavy, and flying enemies use distinct patrol/chase speeds, health, visuals, and attack timing across ten progressive difficulty levels. Press J or X to strike enemies; the player retains health, invulnerability, knockback, and a game-over state.
-- A 10-level campaign provides distinct layouts, environments, enemies, collectibles, goals, and final victory progression.
-- Level selection and versioned localStorage progress preserve unlocked and completed levels, campaign status, and best scores.
+- A 10-level campaign provides distinct layouts, environments, enemies, collectibles, goals, and final victory progression. Level 10 ends with a telegraphed boss battle and a one-time point reward.
+- Level selection and versioned localStorage progress preserve unlocked and completed levels, campaign status, best scores, and claimed boss rewards.
 - Procedural background music, sound effects, volume controls, mute, and persistent versioned audio preferences are included.
 
 See [PHASE_01_DOCUMENTATION.md](./PHASE_01_DOCUMENTATION.md) for the architecture and planned development roadmap.
 See [PHASE_12_DOCUMENTATION.md](./PHASE_12_DOCUMENTATION.md) for enemy AI behavior and validation notes.
 See [PHASE_13_DOCUMENTATION.md](./PHASE_13_DOCUMENTATION.md) for enemy types and difficulty tuning.
+See [PHASE_15_DOCUMENTATION.md](./PHASE_15_DOCUMENTATION.md) for the final boss, rewards, and progression.

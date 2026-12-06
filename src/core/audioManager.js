@@ -168,6 +168,24 @@ export function createAudioManager(storage = window.localStorage) {
       enemyDefeated: () => scheduleTone({ frequency: 360, duration: 0.16, volume: 0.1, type: "triangle" }),
       damage: () => scheduleTone({ frequency: 145, duration: 0.22, volume: 0.16, type: "sawtooth" }),
       enemyCollision: () => scheduleTone({ frequency: 110, duration: 0.18, volume: 0.14, type: "square" }),
+      bossIntro: () => {
+        scheduleTone({ frequency: 82, duration: 0.46, volume: 0.18, type: "triangle" });
+        scheduleTone({ frequency: 123, duration: 0.38, volume: 0.14, delay: 0.18, type: "triangle" });
+      },
+      bossHit: () => scheduleTone({ frequency: 96, duration: 0.16, volume: 0.16, type: "square" }),
+      bossGroundSlam: () => {
+        scheduleTone({ frequency: 68, duration: 0.3, volume: 0.2, type: "sawtooth" });
+        scheduleTone({ frequency: 138, duration: 0.18, volume: 0.12, delay: 0.06, type: "square" });
+      },
+      bossGrainBurst: () => {
+        scheduleTone({ frequency: 150, duration: 0.24, volume: 0.16, type: "triangle" });
+        scheduleTone({ frequency: 225, duration: 0.2, volume: 0.12, delay: 0.08 });
+      },
+      bossDefeated: () => {
+        scheduleTone({ frequency: 392, duration: 0.22, volume: 0.14, type: "triangle" });
+        scheduleTone({ frequency: 523.25, duration: 0.24, volume: 0.14, delay: 0.14, type: "triangle" });
+        scheduleTone({ frequency: 659.25, duration: 0.38, volume: 0.14, delay: 0.28 });
+      },
       levelComplete: () => {
         scheduleTone({ frequency: 440, duration: 0.18, volume: 0.12 });
         scheduleTone({ frequency: 554.37, duration: 0.18, volume: 0.12, delay: 0.12 });

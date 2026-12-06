@@ -19,6 +19,7 @@ export function createPlayer({
   });
   let worldWidth = 1920;
   let solidSurfaces = getSolidSurfaces();
+  let controlsEnabled = true;
   const keys = new Set();
   const jumpKeys = new Set([" ", "Spacebar"]);
 
@@ -43,6 +44,7 @@ export function createPlayer({
   };
 
   function reset() {
+    controlsEnabled = true;
     player.x = spawn.x;
     player.y = spawn.y;
     player.previousX = spawn.x;
@@ -111,6 +113,10 @@ export function createPlayer({
       event.preventDefault();
     }
 
+    if (!controlsEnabled) {
+      return;
+    }
+
     if (
       (event.code === "KeyJ" || event.code === "KeyX") &&
       !event.repeat &&
@@ -152,6 +158,11 @@ export function createPlayer({
 
   function update(deltaSeconds) {
     const delta = Math.min(deltaSeconds, 1 / 20);
+    if (!controlsEnabled) {
+      player.animationTime += delta;
+      return;
+    }
+
     player.invulnerabilityTime = Math.max(
       0,
       player.invulnerabilityTime - delta,
@@ -349,6 +360,14 @@ export function createPlayer({
     },
     reset,
     configureLevel,
+    setControlsEnabled(enabled) {
+      controlsEnabled = Boolean(enabled);
+      if (!controlsEnabled) {
+        clearKeys();
+        player.velocityX = 0;
+        player.velocityY = 0;
+      }
+    },
     takeDamage,
     setKey,
     update,
