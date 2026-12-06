@@ -26,6 +26,7 @@ export function initializeGame({ canvas, screenContainer }) {
   let previousHealth = 3;
   const player = createPlayer({
     onJump: () => audioManager.playEffect("jump"),
+    onLand: () => audioManager.playEffect("land"),
     onDamage: () => audioManager.playEffect("damage"),
     onAttack: () => audioManager.playEffect("playerAttack"),
   });
@@ -60,7 +61,10 @@ export function initializeGame({ canvas, screenContainer }) {
 
   const enemies = createEnemySystem({
     onAttack: (enemy) => damagePlayer(enemy.x + enemy.width / 2),
-    onHit: () => audioManager.playEffect("enemyHit"),
+    onHit: () => {
+      player.registerAttackHit();
+      audioManager.playEffect("enemyHit");
+    },
     onDeath: () => audioManager.playEffect("enemyDefeated"),
   });
   const hazards = createHazardSystem({

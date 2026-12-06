@@ -1,6 +1,11 @@
 import { LOGICAL_HEIGHT, PLAYER_CONFIG } from "../config.js";
 import { getSolidSurfaces } from "../environment/world.js";
 
+const COYOTE_TIME = 0.1;
+const JUMP_BUFFER_TIME = 0.12;
+const LANDING_ANIMATION_DURATION = 0.16;
+const ATTACK_DURATION = 0.22;
+
 function overlapOnX(player, surface) {
   return (
     player.x + player.width > surface.x &&
@@ -10,6 +15,7 @@ function overlapOnX(player, surface) {
 
 export function createPlayer({
   onJump = () => {},
+  onLand = () => {},
   onDamage = () => {},
   onAttack = () => {},
 } = {}) {
@@ -41,6 +47,9 @@ export function createPlayer({
     facing: 1,
     grounded: true,
     animationTime: 0,
+    coyoteTime: COYOTE_TIME,
+    jumpBufferTime: 0,
+    landingTime: 0,
     health: 3,
     maxHealth: 3,
     invulnerabilityTime: 0,
@@ -48,6 +57,7 @@ export function createPlayer({
     attackTime: 0,
     attackCooldown: 0,
     attackId: 0,
+    attackHitTime: 0,
   };
 
   function resetAt(position) {
@@ -65,12 +75,16 @@ export function createPlayer({
     player.facing = 1;
     player.grounded = true;
     player.animationTime = 0;
+    player.coyoteTime = COYOTE_TIME;
+    player.jumpBufferTime = 0;
+    player.landingTime = 0;
     player.health = player.maxHealth;
     player.invulnerabilityTime = 0;
     player.damageFlashTime = 0;
     player.attackTime = 0;
     player.attackCooldown = 0;
     player.attackId = 0;
+    player.attackHitTime = 0;
     groundedPlatformId = null;
     keys.clear();
   }
@@ -123,6 +137,11 @@ export function createPlayer({
       player.x + player.width / 2 < sourceX ? -1 : 1;
     player.velocityX = knockbackDirection * 260;
     player.velocityY = -220;
+    player.grounded = false;
+    player.coyoteTime = 0;
+    player.jumpBufferTime = 0;
+    player.landingTime = 0;
+    groundedPlatformId = null;
     onDamage();
 
     return true;
@@ -181,7 +200,7 @@ export function createPlayer({
       !event.repeat &&
       player.attackCooldown === 0
     ) {
-      player.attackTime = 0.22;
+      player.attackTime = ATTACK_DURATION;
       player.attackCooldown = 0.38;
       player.attackId += 1;
       onAttack();
@@ -189,13 +208,10 @@ export function createPlayer({
 
     if (
       (event.code === "Space" || jumpKeys.has(event.key)) &&
-      !event.repeat &&
-      player.grounded
+      !event.repeat
     ) {
-      player.velocityY = -PLAYER_CONFIG.jumpSpeed * abilityModifiers.jumpMultiplier;
-      player.grounded = false;
-      groundedPlatformId = null;
-      onJump();
+      player.jumpBufferTime = JUMP_BUFFER_TIME;
+      tryJump();
     }
 
     setKey(event.code, true);
@@ -207,6 +223,7 @@ export function createPlayer({
 
   function clearKeys() {
     keys.clear();
+    player.jumpBufferTime = 0;
   }
 
   function moveToward(current, target, maxDelta) {
@@ -216,6 +233,26 @@ export function createPlayer({
     return current + Math.sign(target - current) * maxDelta;
   }
 
+  function tryJump() {
+    if (!controlsEnabled || (!player.grounded && player.coyoteTime <= 0)) {
+      return false;
+    }
+
+    player.velocityY =
+      -PLAYER_CONFIG.jumpSpeed * abilityModifiers.jumpMultiplier;
+    player.grounded = false;
+    player.coyoteTime = 0;
+    player.jumpBufferTime = 0;
+    player.landingTime = 0;
+    groundedPlatformId = null;
+    onJump();
+    return true;
+  }
+
+  function registerAttackHit() {
+    player.attackHitTime = 0.16;
+  }
+
   function update(deltaSeconds, additionalSurfaces = []) {
     if (!Array.isArray(additionalSurfaces)) {
       throw new TypeError("Additional player collision surfaces must be an array.");
@@ -223,12 +260,20 @@ export function createPlayer({
     const delta = Number.isFinite(deltaSeconds)
       ? Math.min(Math.max(deltaSeconds, 0), 1 / 20)
       : 0;
+    const jumpBuffered = player.jumpBufferTime > 0;
+    player.landingTime = Math.max(0, player.landingTime - delta);
+    player.attackHitTime = Math.max(0, player.attackHitTime - delta);
+    player.jumpBufferTime = Math.max(0, player.jumpBufferTime - delta);
     if (!controlsEnabled) {
       player.animationTime += delta;
       return;
     }
 
     const surfaces = [...solidSurfaces, ...additionalSurfaces];
+    const wasGrounded = player.grounded;
+    player.coyoteTime = wasGrounded
+      ? COYOTE_TIME
+      : Math.max(0, player.coyoteTime - delta);
     const support = groundedPlatformId
       ? additionalSurfaces.find(
           (surface) => surface.id === groundedPlatformId && surface.carry,
@@ -258,10 +303,15 @@ export function createPlayer({
     const direction = Number(right) - Number(left);
 
     if (direction !== 0) {
+      const reversing =
+        player.velocityX !== 0 &&
+        Math.sign(player.velocityX) !== direction;
       player.velocityX = moveToward(
         player.velocityX,
         direction * PLAYER_CONFIG.maxRunSpeed * abilityModifiers.speedMultiplier,
-        PLAYER_CONFIG.acceleration * delta,
+        (reversing
+          ? PLAYER_CONFIG.deceleration
+          : PLAYER_CONFIG.acceleration) * delta,
       );
       player.facing = direction;
     } else {
@@ -354,6 +404,15 @@ export function createPlayer({
       player.grounded = true;
     }
 
+    if (!wasGrounded && player.grounded) {
+      player.landingTime = LANDING_ANIMATION_DURATION;
+      player.coyoteTime = COYOTE_TIME;
+      onLand();
+    }
+    if (player.grounded && jumpBuffered) {
+      tryJump();
+    }
+
     player.animationTime += delta;
   }
 
@@ -371,11 +430,28 @@ export function createPlayer({
     context.scale(player.facing, 1);
 
     const moving = player.grounded && Math.abs(player.velocityX) > 20;
-    const walkPhase = moving ? Math.sin(player.animationTime * 10) : 0;
+    const running =
+      moving &&
+      Math.abs(player.velocityX) >=
+        PLAYER_CONFIG.maxRunSpeed * abilityModifiers.speedMultiplier * 0.75;
+    const rising = !player.grounded && player.velocityY < -20;
+    const falling = !player.grounded && !rising;
+    const walkPhase = moving
+      ? Math.sin(player.animationTime * (running ? 15 : 10))
+      : 0;
+    const landingProgress = 1 - player.landingTime / LANDING_ANIMATION_DURATION;
+    const landingSquash = player.landingTime > 0
+      ? Math.sin(landingProgress * Math.PI)
+      : 0;
     const idleBob = player.grounded && !moving
       ? Math.sin(player.animationTime * 2.2) * 1.5
       : 0;
-    context.translate(0, idleBob);
+    context.translate(0, idleBob + landingSquash * 2);
+    if (landingSquash > 0) {
+      context.translate(0, player.height);
+      context.scale(1, 1 - landingSquash * 0.08);
+      context.translate(0, -player.height);
+    }
 
     context.fillStyle = "rgb(15 18 16 / 32%)";
     context.beginPath();
@@ -383,21 +459,36 @@ export function createPlayer({
     context.fill();
 
     context.fillStyle = "#232821";
-    context.fillRect(-11, 30, 8, 21);
-    context.fillRect(3, 30, 8, 21);
+    if (rising) {
+      context.fillRect(-11, 33 + walkPhase, 8, 13);
+      context.fillRect(3, 33 - walkPhase, 8, 13);
+    } else if (falling) {
+      context.fillRect(-11, 30, 8, 17);
+      context.fillRect(3, 32, 8, 17);
+    } else {
+      const stride = moving && !falling ? walkPhase * 3 : 0;
+      context.fillRect(-11, 30 + stride, 8, 21);
+      context.fillRect(3, 30 - stride, 8, 21);
+    }
 
-    if (moving) {
+    if (moving && player.grounded) {
       context.save();
       context.translate(-7, 48);
-      context.rotate(walkPhase * 0.18);
+      context.rotate(walkPhase * (running ? 0.24 : 0.18));
       context.fillRect(-4, 0, 8, 6);
       context.restore();
 
       context.save();
       context.translate(7, 48);
-      context.rotate(-walkPhase * 0.18);
+      context.rotate(-walkPhase * (running ? 0.24 : 0.18));
       context.fillRect(-4, 0, 8, 6);
       context.restore();
+    } else if (rising) {
+      context.fillRect(-15, 44, 10, 6);
+      context.fillRect(5, 44, 10, 6);
+    } else if (falling) {
+      context.fillRect(-14, 43, 10, 6);
+      context.fillRect(4, 45, 10, 6);
     } else {
       context.fillRect(-11, 48, 10, 6);
       context.fillRect(3, 48, 10, 6);
@@ -421,24 +512,46 @@ export function createPlayer({
     context.fillStyle = "#171915";
     context.fillRect(5, 11, 2, 2);
 
-    const armSwing = moving ? walkPhase * 0.55 : 0;
+    const armSwing = moving ? walkPhase * (running ? 0.75 : 0.55) : 0;
+    const armPoseY = rising ? 11 : falling ? 27 : 33;
+    const attackReach = player.attackTime > 0 ? 8 : 0;
     context.strokeStyle = "#d0b58a";
     context.lineWidth = 5;
     context.beginPath();
     context.moveTo(-11, 21);
-    context.lineTo(-17 - armSwing * 3, 33);
+    context.lineTo(-17 - armSwing * 3, armPoseY);
     context.moveTo(11, 21);
-    context.lineTo(17 + armSwing * 3, 33);
+    context.lineTo(17 + armSwing * 3 + attackReach, armPoseY);
     context.stroke();
 
-    if (player.attackTime > 0) {
+    if (player.attackTime > 0 || player.attackHitTime > 0) {
+      const attackProgress = player.attackTime > 0
+        ? 1 - player.attackTime / ATTACK_DURATION
+        : 1;
       context.save();
-      context.globalAlpha = Math.min(1, player.attackTime / 0.11);
-      context.strokeStyle = "#f4d184";
-      context.lineWidth = 3;
+      context.globalAlpha = player.attackTime > 0
+        ? Math.min(1, player.attackTime / 0.11)
+        : Math.min(1, player.attackHitTime / 0.16);
+      context.strokeStyle = player.attackHitTime > 0 ? "#fff0aa" : "#f4d184";
+      context.lineWidth = player.attackHitTime > 0 ? 5 : 3;
       context.beginPath();
-      context.arc(14, 28, 22, -1.15, 1.15);
+      context.arc(
+        14,
+        28,
+        22,
+        -1.15 + attackProgress * 0.4,
+        1.15 + attackProgress * 0.4,
+      );
       context.stroke();
+      context.restore();
+    }
+
+    if (player.damageFlashTime > 0) {
+      context.save();
+      context.globalAlpha = Math.min(0.9, player.damageFlashTime * 2);
+      context.strokeStyle = "#f2856f";
+      context.lineWidth = 2;
+      context.strokeRect(-15, 0, player.width, player.height);
       context.restore();
     }
 
@@ -461,8 +574,11 @@ export function createPlayer({
         clearKeys();
         player.velocityX = 0;
         player.velocityY = 0;
+        player.coyoteTime = 0;
+        player.landingTime = 0;
       }
     },
+    registerAttackHit,
     takeDamage,
     restoreHealth,
     setAbilityModifiers,
