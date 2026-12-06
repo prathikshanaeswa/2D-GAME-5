@@ -13,7 +13,11 @@ const COLLECTIBLE_LAYOUT = Object.freeze([
   { id: "bonus-2", type: "bonus", x: 1762, y: 356 },
 ]);
 
-export function createCollectibleSystem(scoreManager, onCollect = () => {}) {
+export function createCollectibleSystem(
+  scoreManager,
+  onCollect = () => {},
+  getScoreMultiplier = () => 1,
+) {
   let layout = COLLECTIBLE_LAYOUT;
   let collectibles = layout.map((item) => ({
     ...item,
@@ -53,12 +57,16 @@ export function createCollectibleSystem(scoreManager, onCollect = () => {}) {
         continue;
       }
 
+      const multiplier = getScoreMultiplier();
+      const awardedPoints = scoreManager.collect(item.type, multiplier);
+      const points = Number.isFinite(awardedPoints)
+        ? awardedPoints
+        : Math.round((COLLECTIBLE_SCORES[item.type] || 0) * multiplier);
       item.collected = true;
-      scoreManager.collect(item.type);
       effects.push({
         x: item.x,
         y: item.y,
-        points: COLLECTIBLE_SCORES[item.type],
+        points,
         age: 0,
         type: item.type,
       });

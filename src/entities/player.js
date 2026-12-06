@@ -20,6 +20,10 @@ export function createPlayer({
   let worldWidth = 1920;
   let solidSurfaces = getSolidSurfaces();
   let controlsEnabled = true;
+  let abilityModifiers = {
+    speedMultiplier: 1,
+    jumpMultiplier: 1,
+  };
   const keys = new Set();
   const jumpKeys = new Set([" ", "Spacebar"]);
 
@@ -36,6 +40,7 @@ export function createPlayer({
     grounded: true,
     animationTime: 0,
     health: 3,
+    maxHealth: 3,
     invulnerabilityTime: 0,
     damageFlashTime: 0,
     attackTime: 0,
@@ -45,6 +50,10 @@ export function createPlayer({
 
   function reset() {
     controlsEnabled = true;
+    abilityModifiers = {
+      speedMultiplier: 1,
+      jumpMultiplier: 1,
+    };
     player.x = spawn.x;
     player.y = spawn.y;
     player.previousX = spawn.x;
@@ -54,7 +63,7 @@ export function createPlayer({
     player.facing = 1;
     player.grounded = true;
     player.animationTime = 0;
-    player.health = 3;
+    player.health = player.maxHealth;
     player.invulnerabilityTime = 0;
     player.damageFlashTime = 0;
     player.attackTime = 0;
@@ -89,6 +98,28 @@ export function createPlayer({
     onDamage();
 
     return true;
+  }
+
+  function restoreHealth(amount) {
+    if (!Number.isInteger(amount) || amount <= 0) {
+      throw new RangeError("Health restoration must be a positive integer.");
+    }
+
+    const previousHealth = player.health;
+    player.health = Math.min(player.maxHealth, player.health + amount);
+    return player.health - previousHealth;
+  }
+
+  function setAbilityModifiers({ speedMultiplier = 1, jumpMultiplier = 1 }) {
+    if (
+      !Number.isFinite(speedMultiplier) ||
+      speedMultiplier <= 0 ||
+      !Number.isFinite(jumpMultiplier) ||
+      jumpMultiplier <= 0
+    ) {
+      throw new RangeError("Player ability modifiers must be positive finite values.");
+    }
+    abilityModifiers = { speedMultiplier, jumpMultiplier };
   }
 
   function setKey(code, pressed) {
@@ -133,7 +164,7 @@ export function createPlayer({
       !event.repeat &&
       player.grounded
     ) {
-      player.velocityY = -PLAYER_CONFIG.jumpSpeed;
+      player.velocityY = -PLAYER_CONFIG.jumpSpeed * abilityModifiers.jumpMultiplier;
       player.grounded = false;
       onJump();
     }
@@ -180,7 +211,7 @@ export function createPlayer({
     if (direction !== 0) {
       player.velocityX = moveToward(
         player.velocityX,
-        direction * PLAYER_CONFIG.maxRunSpeed,
+        direction * PLAYER_CONFIG.maxRunSpeed * abilityModifiers.speedMultiplier,
         PLAYER_CONFIG.acceleration * delta,
       );
       player.facing = direction;
@@ -369,6 +400,8 @@ export function createPlayer({
       }
     },
     takeDamage,
+    restoreHealth,
+    setAbilityModifiers,
     setKey,
     update,
     draw,

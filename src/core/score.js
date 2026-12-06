@@ -22,14 +22,24 @@ export function createScoreManager() {
       gems = snapshot.gems;
     },
 
-    collect(type) {
+    collect(type, multiplier = 1) {
+      if (!Number.isFinite(multiplier) || multiplier < 1) {
+        throw new RangeError("Score multipliers must be finite values of at least one.");
+      }
+
+      const points = Math.round((COLLECTIBLE_SCORES[type] || 0) * multiplier);
+      if (!Number.isSafeInteger(points)) {
+        throw new RangeError("Collected points must be a safe integer.");
+      }
+
       if (type === "coin") {
         coins += 1;
       } else if (type === "gem" || type === "bonus") {
         gems += 1;
       }
 
-      score += COLLECTIBLE_SCORES[type] || 0;
+      score += points;
+      return points;
     },
 
     addPoints(points) {

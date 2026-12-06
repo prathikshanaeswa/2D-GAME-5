@@ -211,7 +211,7 @@ function createPlaceholderScreen(onReturnToTitle, level) {
     createElement(
       "p",
       "screen-description",
-      "Move across the world, collect coins and gems, avoid patrolling enemies, and attack with J or X when they get close.",
+      "Move across the world, collect coins and gems, avoid patrolling enemies, and attack with J or X. Power-ups provide temporary boosts, protection, healing, and extra score.",
     ),
   );
   copy.append(

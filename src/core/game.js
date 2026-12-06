@@ -1,4 +1,4 @@
-import { GAME_STATES } from "../config.js";
+import { GAME_STATES, LOGICAL_WIDTH } from "../config.js";
 import { createGameState } from "./gameState.js";
 import { initializeCanvas } from "../rendering/canvas.js";
 import { drawElevatorScene } from "../rendering/scene.js";
@@ -15,6 +15,8 @@ import { createLevelManager } from "./levelManager.js";
 import { createProgressManager } from "./progressManager.js";
 import { createRewardManager } from "./rewardManager.js";
 import { createAudioManager } from "./audioManager.js";
+import { createAbilityManager } from "./abilityManager.js";
+import { createPowerUpSystem } from "../entities/powerUps.js";
 
 export function initializeGame({ canvas, screenContainer }) {
   const gameState = createGameState();
@@ -25,15 +27,24 @@ export function initializeGame({ canvas, screenContainer }) {
     onDamage: () => audioManager.playEffect("damage"),
     onAttack: () => audioManager.playEffect("playerAttack"),
   });
+  const abilityManager = createAbilityManager(player);
+  const powerUps = createPowerUpSystem(abilityManager, () => {
+    audioManager.playEffect("powerUp");
+  });
   const camera = createCamera();
   const scoreManager = createScoreManager();
   const progressManager = createProgressManager();
   const rewardManager = createRewardManager(progressManager, scoreManager);
   const collectibles = createCollectibleSystem(scoreManager, (type) => {
     audioManager.playEffect(type === "bonus" ? "bonus" : type === "gem" ? "gem" : "coin");
-  });
+  }, () => abilityManager.getScoreMultiplier());
   let bossRewardSummary = null;
   function damagePlayer(sourceX) {
+    if (abilityManager.blockDamage()) {
+      audioManager.playEffect("shieldBlock");
+      return;
+    }
+
     if (!player.takeDamage(sourceX)) {
       return;
     }
@@ -85,10 +96,12 @@ export function initializeGame({ canvas, screenContainer }) {
 
   function configureCurrentLevel({ resetProgress = false } = {}) {
     const level = levelManager.currentLevel;
+    abilityManager.clear();
     player.configureLevel(level);
     player.setControlsEnabled(true);
     camera.configureWorld(level.worldWidth);
     collectibles.configureLevel(level);
+    powerUps.configureLevel(level);
     enemies.configureLevel(level);
     hazards.configureLevel(level);
     boss.configureLevel(level);
@@ -212,6 +225,7 @@ export function initializeGame({ canvas, screenContainer }) {
       context.save();
       context.translate(-camera.x, 0);
       collectibles.draw(context, elapsedSeconds);
+      powerUps.draw(context, elapsedSeconds);
       enemies.draw(context);
       hazards.draw(context);
       boss.draw(context);
@@ -238,6 +252,68 @@ export function initializeGame({ canvas, screenContainer }) {
       context.fillStyle = "#e4d7bd";
       context.fillText(`LEVEL  ${levelManager.currentLevel.id}/${levelManager.count}`, 32, 85);
       context.restore();
+      const abilityState = abilityManager.state;
+      if (abilityState.active.length > 0) {
+        const panelX = LOGICAL_WIDTH - 236;
+        const panelY = 6;
+        const panelWidth = 228;
+        const panelHeight = 18 + abilityState.active.length * 14;
+        context.save();
+        context.fillStyle = "rgb(20 24 21 / 90%)";
+        context.fillRect(panelX, panelY, panelWidth, panelHeight);
+        context.strokeStyle = "rgb(230 173 77 / 70%)";
+        context.strokeRect(panelX + 0.5, panelY + 0.5, panelWidth - 1, panelHeight - 1);
+        context.fillStyle = "#e4d7bd";
+        context.font = "700 9px Segoe UI, sans-serif";
+        context.textAlign = "left";
+        context.textBaseline = "alphabetic";
+        context.fillText("ACTIVE ABILITIES", panelX + 9, panelY + 12);
+        abilityState.active.forEach((ability, index) => {
+          const multiplier =
+            ability.id === "score-multiplier" ? ` x${ability.multiplier}` : "";
+          const shieldStatus =
+            ability.id === "shield" ? " - DAMAGE BLOCKED" : "";
+          context.fillStyle =
+            ability.id === "shield" ? "#e5bd63" : "#f0eadc";
+          context.fillText(
+            `${ability.name}${multiplier}${shieldStatus}  ${Math.ceil(ability.remaining)}s`,
+            panelX + 9,
+            panelY + 27 + index * 14,
+          );
+        });
+        context.restore();
+      }
+
+      const powerUpNotification = powerUps.state.notification;
+      if (powerUpNotification) {
+        const notificationAlpha = Math.min(1, powerUpNotification.remaining / 0.35);
+        context.save();
+        context.globalAlpha = notificationAlpha;
+        context.fillStyle = "rgb(20 24 21 / 92%)";
+        context.fillRect(LOGICAL_WIDTH / 2 - 150, 158, 300, 38);
+        context.strokeStyle = powerUpNotification.color;
+        context.lineWidth = 1.5;
+        context.strokeRect(LOGICAL_WIDTH / 2 - 150.5, 158.5, 301, 37);
+        context.fillStyle = "#f0eadc";
+        context.font = "700 13px Segoe UI, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(
+          powerUpNotification.message,
+          LOGICAL_WIDTH / 2,
+          177,
+        );
+        context.restore();
+      }
+      if (abilityState.shieldBlockTime > 0) {
+        context.save();
+        context.globalAlpha = Math.min(1, abilityState.shieldBlockTime / 0.15);
+        context.fillStyle = "#f2d27f";
+        context.font = "700 11px Segoe UI, sans-serif";
+        context.textAlign = "center";
+        context.fillText("SHIELD BLOCKED DAMAGE", LOGICAL_WIDTH / 2, 214);
+        context.restore();
+      }
       if (state !== GAME_STATES.BOSS_REWARD) {
         boss.drawHealthBar(context);
       }
@@ -284,10 +360,12 @@ export function initializeGame({ canvas, screenContainer }) {
       audioManager.startMusic();
     }
     if (state === GAME_STATES.TITLE) {
+      abilityManager.clear();
       player.reset();
       camera.reset();
       scoreManager.reset();
       collectibles.reset();
+      powerUps.reset();
       enemies.reset();
       hazards.reset();
       elapsedSeconds = 0;
@@ -324,10 +402,12 @@ export function initializeGame({ canvas, screenContainer }) {
 
     const state = gameState.get();
     if (state === GAME_STATES.PLAYING) {
+      abilityManager.update(deltaSeconds);
       player.update(deltaSeconds);
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
+      powerUps.update(deltaSeconds, player.state);
       hazards.update(deltaSeconds, player.state);
 
       if (boss.beginIntroduction(player.state)) {

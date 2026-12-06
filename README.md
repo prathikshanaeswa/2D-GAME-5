@@ -34,6 +34,7 @@ No package manager, framework, or external runtime dependency is required.
 - Gold coins, blue gems, and purple bonus gems can be collected for score while the fixed HUD tracks progress.
 - Walker, fast, heavy, and flying enemies use distinct patrol/chase speeds, health, visuals, and attack timing across ten progressive difficulty levels. Press J or X to strike enemies; the player retains health, invulnerability, knockback, and a game-over state.
 - Ten levels introduce static, moving, falling, and timed floor/environmental hazards. Traps warn before activation, damage through the existing player health and invulnerability system, and reset on level changes.
+- Speed, jump, shield, health-restoration, and score-multiplier pickups appear throughout the campaign. Temporary abilities use independent timers, reset on level transitions, and display their status in the HUD.
 - A 10-level campaign provides distinct layouts, environments, enemies, collectibles, goals, and final victory progression. Level 10 ends with a telegraphed boss battle and a one-time point reward.
 - Level selection and versioned localStorage progress preserve unlocked and completed levels, campaign status, best scores, and claimed boss rewards.
 - Procedural background music, sound effects, volume controls, mute, and persistent versioned audio preferences are included.
@@ -43,3 +44,4 @@ See [PHASE_12_DOCUMENTATION.md](./PHASE_12_DOCUMENTATION.md) for enemy AI behavi
 See [PHASE_13_DOCUMENTATION.md](./PHASE_13_DOCUMENTATION.md) for enemy types and difficulty tuning.
 See [PHASE_15_DOCUMENTATION.md](./PHASE_15_DOCUMENTATION.md) for the final boss, rewards, and progression.
 See [PHASE_16_DOCUMENTATION.md](./PHASE_16_DOCUMENTATION.md) for environmental hazards and trap validation.
+See [PHASE_17_DOCUMENTATION.md](./PHASE_17_DOCUMENTATION.md) for power-ups and temporary player abilities.

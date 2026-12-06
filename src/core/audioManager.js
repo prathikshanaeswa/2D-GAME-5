@@ -173,6 +173,14 @@ export function createAudioManager(storage = window.localStorage) {
         scheduleTone({ frequency: 294, duration: 0.09, volume: 0.1, delay: 0.14, type: "triangle" });
       },
       hazardActivate: () => scheduleTone({ frequency: 92, duration: 0.2, volume: 0.15, type: "square" }),
+      powerUp: () => {
+        scheduleTone({ frequency: 523.25, duration: 0.12, volume: 0.11, type: "triangle" });
+        scheduleTone({ frequency: 783.99, duration: 0.16, volume: 0.1, delay: 0.08, type: "triangle" });
+      },
+      shieldBlock: () => {
+        scheduleTone({ frequency: 280, duration: 0.08, volume: 0.1, type: "square" });
+        scheduleTone({ frequency: 420, duration: 0.12, volume: 0.09, delay: 0.06, type: "triangle" });
+      },
       bossIntro: () => {
         scheduleTone({ frequency: 82, duration: 0.46, volume: 0.18, type: "triangle" });
         scheduleTone({ frequency: 123, duration: 0.38, volume: 0.14, delay: 0.18, type: "triangle" });
