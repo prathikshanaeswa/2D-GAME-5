@@ -180,6 +180,7 @@ function createTitleScreen({
     createControlItem("Move", "A / D"),
     createControlItem("Jump", "SPACE"),
     createControlItem("Attack", "J / X"),
+    createControlItem("Interact", "E"),
   );
   copy.append(controls);
 
@@ -285,7 +286,7 @@ function createBossRewardScreen(level, summary, onContinue) {
   return section;
 }
 
-function createGameOverScreen(onReturnToTitle) {
+function createGameOverScreen(onReturnToTitle, onRestartAtCheckpoint, hasCheckpoint) {
   const section = createElement("div", "screen-card");
   section.setAttribute("aria-labelledby", "screen-title");
 
@@ -299,11 +300,18 @@ function createGameOverScreen(onReturnToTitle) {
     createElement(
       "p",
       "screen-description",
-      "The player has lost all health. Return to the title to begin a new run.",
+      hasCheckpoint
+        ? "The player has lost all health. Restart at the saved checkpoint or return to the title."
+        : "The player has lost all health. Return to the title to begin a new run.",
     ),
   );
 
   const action = createElement("div", "screen-action");
+  if (hasCheckpoint) {
+    action.append(
+      createButton("Restart at checkpoint", "button--primary", onRestartAtCheckpoint),
+    );
+  }
   action.append(
     createButton("Return to title", "button--secondary", onReturnToTitle),
   );
@@ -367,6 +375,7 @@ export function createScreens(container, {
   onNextLevel,
   onRestartLevel,
   onBossRewardContinue,
+  onRestartAtCheckpoint,
   onResetProgress,
   onSetAudioPreferences,
   getAudioPreferences,
@@ -375,6 +384,7 @@ export function createScreens(container, {
   getBossRewardSummary,
   getProgress,
   hasSavedProgress,
+  hasCheckpoint,
 }) {
   return {
     render(state) {
@@ -402,7 +412,11 @@ export function createScreens(container, {
       } else if (state === GAME_STATES.PLAYING) {
         screen = createPlaceholderScreen(onReturnToTitle, getCurrentLevel());
       } else if (state === GAME_STATES.GAME_OVER) {
-        screen = createGameOverScreen(onReturnToTitle);
+        screen = createGameOverScreen(
+          onReturnToTitle,
+          onRestartAtCheckpoint,
+          hasCheckpoint(),
+        );
       } else if (state === GAME_STATES.LEVEL_COMPLETE) {
         screen = createLevelCompleteScreen(
           getCurrentLevel(),

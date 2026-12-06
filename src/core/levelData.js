@@ -52,6 +52,10 @@ export const LEVELS = Object.freeze([
       { x: 940, y: 320, width: 140, height: 16, type: "stone" },
     ],
     collectibles: [{id:"l2-c1",type:"coin",x:255,y:355},{id:"l2-c2",type:"coin",x:495,y:295},{id:"l2-g1",type:"gem",x:765,y:345},{id:"l2-b1",type:"bonus",x:1010,y:285}],
+    interactiveObjects: {
+      switches: [{ id: "l2-switch-1", name: "Ridge switch", x: 870, y: 416, width: 20, height: 56 }],
+      doors: [{ id: "l2-door-1", name: "Ridge gate", x: 1000, y: 378, width: 36, height: 94, requiredSwitches: ["l2-switch-1"] }],
+    },
     powerUps: [{ id: "l2-pu-health", type: "health-restore", x: 760, y: 426 }],
     enemies: [{id:"l2-w1",type:"walker",x:520,y:436,width:36,height:36,leftBoundary:440,rightBoundary:620,speed:48},{id:"l2-w2",type:"walker",x:1120,y:436,width:36,height:36,leftBoundary:1080,rightBoundary:1280,speed:52}],
     hazards: [{id:"l2-hz1",type:"timed",x:1350,y:438,width:76,height:34,initialDelay:1.2,warningDuration:1.2,activeDuration:0.8,cooldownDuration:2.6}],
@@ -68,6 +72,9 @@ export const LEVELS = Object.freeze([
       { x: 1160, y: 360, width: 170, height: 16, type: "wood" },
     ],
     collectibles: [{id:"l3-c1",type:"coin",x:230,y:315},{id:"l3-g1",type:"gem",x:465,y:255},{id:"l3-c2",type:"coin",x:725,y:335},{id:"l3-g2",type:"gem",x:985,y:265},{id:"l3-b1",type:"bonus",x:1245,y:325}],
+    movingPlatforms: [
+      { id: "l3-platform-1", type: "platform", from: { x: 820, y: 390 }, to: { x: 870, y: 390 }, width: 64, height: 14, speed: 42 },
+    ],
     powerUps: [{ id: "l3-pu-jump", type: "jump-boost", x: 780, y: 426 }],
     enemies: [{id:"l3-f1",type:"flyer",x:520,y:230,width:42,height:28,leftBoundary:470,rightBoundary:730,speed:68,baseY:230},createFastEnemy("l3-e2",1320,1260,1500,52)],
     hazards: [{id:"l3-hz1",type:"moving",x:930,y:438,width:42,height:34,minX:900,maxX:1060,speed:48}],
@@ -102,6 +109,9 @@ export const LEVELS = Object.freeze([
       { x: 1320, y: 350, width: 150, height: 16, type: "crystal" },
     ],
     collectibles: [{id:"l5-g1",type:"gem",x:235,y:325},{id:"l5-c1",type:"coin",x:455,y:265},{id:"l5-b1",type:"bonus",x:690,y:345},{id:"l5-g2",type:"gem",x:925,y:285},{id:"l5-b2",type:"bonus",x:1155,y:235},{id:"l5-g3",type:"gem",x:1395,y:315}],
+    interactiveObjects: {
+      checkpoints: [{ id: "l5-checkpoint-1", name: "Crystal rest point", x: 790, y: 418, width: 28, height: 54, respawn: { x: 780, y: 418 } }],
+    },
     powerUps: [{ id: "l5-pu-score", type: "score-multiplier", x: 1200, y: 426 }],
     enemies: [{id:"l5-w1",type:"walker",x:580,y:436,width:36,height:36,leftBoundary:530,rightBoundary:700,speed:58},{id:"l5-f1",type:"flyer",x:820,y:210,width:42,height:28,leftBoundary:760,rightBoundary:1020,speed:82,baseY:210},createHeavyEnemy("l5-h2",1450,1390,1600,48)],
     hazards: [{id:"l5-hz1",type:"falling",x:1030,y:72,width:40,height:36,restY:436,triggerRange:110,warningDuration:0.8,cooldownDuration:2.4,gravity:620,maxFallSpeed:380,impactDuration:0.28}],
@@ -120,6 +130,9 @@ export const LEVELS = Object.freeze([
       { x: 1600, y: 330, width: 180, height: 16, type: "stone" },
     ],
     collectibles: [{id:"l6-c1",type:"coin",x:255,y:355},{id:"l6-g1",type:"gem",x:495,y:275},{id:"l6-b1",type:"bonus",x:730,y:215},{id:"l6-g2",type:"gem",x:975,y:295},{id:"l6-b2",type:"bonus",x:1215,y:225},{id:"l6-g3",type:"gem",x:1450,y:165}],
+    movingPlatforms: [
+      { id: "l6-elevator-1", name: "Sky lift", type: "elevator", stops: [{ x: 582, y: 390 }, { x: 582, y: 310 }], width: 66, height: 14, speed: 56 },
+    ],
     powerUps: [{ id: "l6-pu-speed", type: "speed-boost", x: 500, y: 426 },{ id: "l6-pu-shield", type: "shield", x: 1500, y: 426 }],
     enemies: [{id:"l6-f1",type:"flyer",x:700,y:150,width:42,height:28,leftBoundary:620,rightBoundary:900,speed:88,baseY:150},{id:"l6-f2",type:"flyer",x:1120,y:180,width:42,height:28,leftBoundary:1060,rightBoundary:1320,speed:92,baseY:180},{id:"l6-f3",type:"flyer",x:1500,y:240,width:42,height:28,leftBoundary:1420,rightBoundary:1700,speed:96,baseY:240},createHeavyEnemy("l6-h4",950,850,1080,44)],
     hazards: [{id:"l6-hz1",type:"moving",x:1150,y:438,width:44,height:34,minX:1130,maxX:1260,speed:55},{id:"l6-hz2",type:"timed",x:1350,y:438,width:78,height:34,initialDelay:1.8,warningDuration:1.15,activeDuration:0.9,cooldownDuration:2.4}],
@@ -156,6 +169,9 @@ export const LEVELS = Object.freeze([
       { x: 1610, y: 350, width: 180, height: 16, type: "stone" },
     ],
     collectibles: [{id:"l8-c1",type:"coin",x:230,y:365},{id:"l8-b1",type:"bonus",x:475,y:305},{id:"l8-g1",type:"gem",x:715,y:245},{id:"l8-g2",type:"gem",x:960,y:335},{id:"l8-b2",type:"bonus",x:1210,y:265},{id:"l8-c2",type:"coin",x:1445,y:205},{id:"l8-b3",type:"bonus",x:1700,y:315}],
+    movingPlatforms: [
+      { id: "l8-platform-1", type: "platform", from: { x: 1055, y: 338 }, to: { x: 1090, y: 338 }, width: 60, height: 14, speed: 36 },
+    ],
     powerUps: [{ id: "l8-pu-jump", type: "jump-boost", x: 900, y: 426 },{ id: "l8-pu-score", type: "score-multiplier", x: 1000, y: 426 }],
     enemies: [createFastEnemy("l8-e1",330,290,480,62),{id:"l8-f1",type:"flyer",x:760,y:200,width:42,height:28,leftBoundary:690,rightBoundary:950,speed:98,baseY:200},createHeavyEnemy("l8-h2",1290,1220,1480,50),{id:"l8-f2",type:"flyer",x:1580,y:220,width:42,height:28,leftBoundary:1520,rightBoundary:1760,speed:102,baseY:220}],
     hazards: [{id:"l8-hz1",type:"falling",x:570,y:76,width:42,height:38,restY:434,triggerRange:105,warningDuration:0.8,cooldownDuration:2.3,gravity:650,maxFallSpeed:400,impactDuration:0.26},{id:"l8-hz2",type:"timed",x:1080,y:438,width:78,height:34,initialDelay:1.8,warningDuration:1.1,activeDuration:0.85,cooldownDuration:2.3}],

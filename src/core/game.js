@@ -17,6 +17,8 @@ import { createRewardManager } from "./rewardManager.js";
 import { createAudioManager } from "./audioManager.js";
 import { createAbilityManager } from "./abilityManager.js";
 import { createPowerUpSystem } from "../entities/powerUps.js";
+import { createMovingPlatformSystem } from "../entities/movingPlatforms.js";
+import { createInteractiveEnvironment } from "../entities/interactiveEnvironment.js";
 
 export function initializeGame({ canvas, screenContainer }) {
   const gameState = createGameState();
@@ -65,6 +67,17 @@ export function initializeGame({ canvas, screenContainer }) {
     onWarning: () => audioManager.playEffect("hazardWarning"),
     onActivate: () => audioManager.playEffect("hazardActivate"),
   });
+  const movingPlatforms = createMovingPlatformSystem();
+  const interactiveEnvironment = createInteractiveEnvironment(movingPlatforms, {
+    onSwitchChange: () => audioManager.playEffect("switch"),
+    onDoorChange: (door) =>
+      audioManager.playEffect(door.open ? "doorOpen" : "doorClose"),
+    onElevatorActivate: () => audioManager.playEffect("elevator"),
+    onCheckpoint: (checkpoint) => {
+      player.setCheckpoint(checkpoint);
+      audioManager.playEffect("checkpoint");
+    },
+  });
   const boss = createBossSystem({
     onAttack: (attacker, type, hitsPlayer) => {
       audioManager.playEffect(
@@ -94,12 +107,22 @@ export function initializeGame({ canvas, screenContainer }) {
   let levelStartScore = { score: 0, coins: 0, gems: 0 };
   let elapsedSeconds = 0;
 
-  function configureCurrentLevel({ resetProgress = false } = {}) {
+  function configureCurrentLevel({
+    resetProgress = false,
+    checkpoint = null,
+  } = {}) {
     const level = levelManager.currentLevel;
     abilityManager.clear();
     player.configureLevel(level);
     player.setControlsEnabled(true);
     camera.configureWorld(level.worldWidth);
+    movingPlatforms.configureLevel(level);
+    interactiveEnvironment.configureLevel(level, {
+      checkpointId: checkpoint?.id ?? null,
+    });
+    if (checkpoint) {
+      player.setCheckpoint(checkpoint);
+    }
     collectibles.configureLevel(level);
     powerUps.configureLevel(level);
     enemies.configureLevel(level);
@@ -183,6 +206,16 @@ export function initializeGame({ canvas, screenContainer }) {
     gameState.transition(GAME_STATES.PLAYING);
   }
 
+  function restartFromCheckpoint() {
+    const checkpoint = interactiveEnvironment.state.checkpoint;
+    if (!checkpoint) {
+      return;
+    }
+    configureCurrentLevel({ resetProgress: true, checkpoint });
+    player.respawnAtCheckpoint();
+    gameState.transition(GAME_STATES.PLAYING);
+  }
+
   function goalOverlapsPlayer(playerState, goal) {
     return (
       playerState.x < goal.x + goal.width &&
@@ -224,6 +257,8 @@ export function initializeGame({ canvas, screenContainer }) {
     if (shouldDrawGameplay) {
       context.save();
       context.translate(-camera.x, 0);
+      movingPlatforms.draw(context);
+      interactiveEnvironment.draw(context, elapsedSeconds);
       collectibles.draw(context, elapsedSeconds);
       powerUps.draw(context, elapsedSeconds);
       enemies.draw(context);
@@ -314,6 +349,27 @@ export function initializeGame({ canvas, screenContainer }) {
         context.fillText("SHIELD BLOCKED DAMAGE", LOGICAL_WIDTH / 2, 214);
         context.restore();
       }
+      const interactionPrompt = state === GAME_STATES.PLAYING
+        ? interactiveEnvironment.getPrompt(player.state)
+        : null;
+      if (interactionPrompt) {
+        context.save();
+        context.fillStyle = "rgb(20 24 21 / 92%)";
+        context.fillRect(LOGICAL_WIDTH / 2 - 170, LOGICAL_HEIGHT - 46, 340, 30);
+        context.strokeStyle = "rgb(230 173 77 / 70%)";
+        context.strokeRect(
+          LOGICAL_WIDTH / 2 - 169.5,
+          LOGICAL_HEIGHT - 45.5,
+          339,
+          29,
+        );
+        context.fillStyle = "#f0eadc";
+        context.font = "700 11px Segoe UI, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(interactionPrompt, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 31);
+        context.restore();
+      }
       if (state !== GAME_STATES.BOSS_REWARD) {
         boss.drawHealthBar(context);
       }
@@ -333,6 +389,7 @@ export function initializeGame({ canvas, screenContainer }) {
     onNextLevel: loadNextLevel,
     onRestartLevel: restartCurrentLevel,
     onBossRewardContinue: continueAfterBossReward,
+    onRestartAtCheckpoint: restartFromCheckpoint,
     onResetProgress: resetProgress,
     onOpenAudioSettings: () => gameState.transition(GAME_STATES.AUDIO_SETTINGS),
     onSetAudioPreferences: (preferences) => audioManager.setPreferences(preferences),
@@ -342,6 +399,7 @@ export function initializeGame({ canvas, screenContainer }) {
     getBossRewardSummary: () => bossRewardSummary,
     getProgress: () => progressManager.state,
     hasSavedProgress: () => progressManager.hasSavedProgress(),
+    hasCheckpoint: () => Boolean(interactiveEnvironment.state.checkpoint),
   });
   const unsubscribe = gameState.subscribe((state) => {
     if (state === GAME_STATES.GAME_OVER) {
@@ -379,6 +437,18 @@ export function initializeGame({ canvas, screenContainer }) {
   screens.render(gameState.get());
 
   window.addEventListener("keydown", player.handleKeyDown);
+  function handleInteractionKeyDown(event) {
+    if (
+      event.code !== "KeyE" ||
+      event.repeat ||
+      gameState.get() !== GAME_STATES.PLAYING
+    ) {
+      return;
+    }
+    event.preventDefault();
+    interactiveEnvironment.interact(player.state);
+  }
+  window.addEventListener("keydown", handleInteractionKeyDown);
   window.addEventListener("keyup", player.handleKeyUp);
   window.addEventListener("blur", player.clearKeys);
   window.addEventListener("pointerdown", () => audioManager.initialize(), { once: true });
@@ -403,9 +473,14 @@ export function initializeGame({ canvas, screenContainer }) {
     const state = gameState.get();
     if (state === GAME_STATES.PLAYING) {
       abilityManager.update(deltaSeconds);
-      player.update(deltaSeconds);
+      movingPlatforms.update(deltaSeconds);
+      player.update(deltaSeconds, [
+        ...movingPlatforms.surfaces,
+        ...interactiveEnvironment.solidSurfaces,
+      ]);
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
+      interactiveEnvironment.update(player.state);
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
       powerUps.update(deltaSeconds, player.state);
       hazards.update(deltaSeconds, player.state);
@@ -477,6 +552,7 @@ export function initializeGame({ canvas, screenContainer }) {
     destroy() {
       window.cancelAnimationFrame(animationFrameId);
       window.removeEventListener("keydown", player.handleKeyDown);
+      window.removeEventListener("keydown", handleInteractionKeyDown);
       window.removeEventListener("keyup", player.handleKeyUp);
       window.removeEventListener("blur", player.clearKeys);
       audioManager.cleanup();

@@ -17,8 +17,10 @@ export function createPlayer({
     x: 75,
     y: 472 - PLAYER_CONFIG.height,
   });
+  let checkpoint = { ...spawn };
   let worldWidth = 1920;
   let solidSurfaces = getSolidSurfaces();
+  let groundedPlatformId = null;
   let controlsEnabled = true;
   let abilityModifiers = {
     speedMultiplier: 1,
@@ -48,16 +50,16 @@ export function createPlayer({
     attackId: 0,
   };
 
-  function reset() {
+  function resetAt(position) {
     controlsEnabled = true;
     abilityModifiers = {
       speedMultiplier: 1,
       jumpMultiplier: 1,
     };
-    player.x = spawn.x;
-    player.y = spawn.y;
-    player.previousX = spawn.x;
-    player.previousY = spawn.y;
+    player.x = position.x;
+    player.y = position.y;
+    player.previousX = position.x;
+    player.previousY = position.y;
     player.velocityX = 0;
     player.velocityY = 0;
     player.facing = 1;
@@ -69,7 +71,13 @@ export function createPlayer({
     player.attackTime = 0;
     player.attackCooldown = 0;
     player.attackId = 0;
+    groundedPlatformId = null;
     keys.clear();
+  }
+
+  function reset() {
+    checkpoint = { ...spawn };
+    resetAt(spawn);
   }
 
   function configureLevel(level) {
@@ -77,9 +85,29 @@ export function createPlayer({
       x: level.spawn.x,
       y: level.spawn.y,
     });
+    checkpoint = { ...spawn };
     worldWidth = level.worldWidth;
     solidSurfaces = getSolidSurfaces(level.platforms);
     reset();
+  }
+
+  function setCheckpoint(position) {
+    if (
+      !position ||
+      !Number.isFinite(position.x) ||
+      !Number.isFinite(position.y) ||
+      position.x < 0 ||
+      position.x + player.width > worldWidth ||
+      position.y < 0 ||
+      position.y + player.height > LOGICAL_HEIGHT
+    ) {
+      throw new RangeError("Player checkpoint must be inside the current level.");
+    }
+    checkpoint = { x: position.x, y: position.y };
+  }
+
+  function respawnAtCheckpoint() {
+    resetAt(checkpoint);
   }
 
   function takeDamage(sourceX) {
@@ -166,6 +194,7 @@ export function createPlayer({
     ) {
       player.velocityY = -PLAYER_CONFIG.jumpSpeed * abilityModifiers.jumpMultiplier;
       player.grounded = false;
+      groundedPlatformId = null;
       onJump();
     }
 
@@ -187,11 +216,31 @@ export function createPlayer({
     return current + Math.sign(target - current) * maxDelta;
   }
 
-  function update(deltaSeconds) {
-    const delta = Math.min(deltaSeconds, 1 / 20);
+  function update(deltaSeconds, additionalSurfaces = []) {
+    if (!Array.isArray(additionalSurfaces)) {
+      throw new TypeError("Additional player collision surfaces must be an array.");
+    }
+    const delta = Number.isFinite(deltaSeconds)
+      ? Math.min(Math.max(deltaSeconds, 0), 1 / 20)
+      : 0;
     if (!controlsEnabled) {
       player.animationTime += delta;
       return;
+    }
+
+    const surfaces = [...solidSurfaces, ...additionalSurfaces];
+    const support = groundedPlatformId
+      ? additionalSurfaces.find(
+          (surface) => surface.id === groundedPlatformId && surface.carry,
+        )
+      : null;
+    player.previousX = player.x;
+    player.previousY = player.y;
+    if (support) {
+      player.x += support.deltaX ?? 0;
+      player.y += support.deltaY ?? 0;
+    } else {
+      groundedPlatformId = null;
     }
 
     player.invulnerabilityTime = Math.max(
@@ -223,33 +272,33 @@ export function createPlayer({
       );
     }
 
-    player.previousX = player.x;
-    player.previousY = player.y;
     player.velocityY += PLAYER_CONFIG.gravity * delta;
 
     player.x += player.velocityX * delta;
     player.x = Math.max(0, Math.min(worldWidth - player.width, player.x));
 
-    for (const surface of solidSurfaces) {
-      if (!overlapOnX(player, surface)) {
-        continue;
-      }
+    const horizontalDelta = player.x - player.previousX;
+    for (const surface of surfaces) {
+      const previousSurfaceX = surface.previousX ?? surface.x;
+      const surfaceDeltaX = surface.x - previousSurfaceX;
+      const relativeHorizontalDelta = horizontalDelta - surfaceDeltaX;
+      const overlapsVertically =
+        player.y + player.height > surface.y &&
+        player.y < surface.y + surface.height;
 
       if (
-        player.velocityX > 0 &&
-        player.previousX + player.width <= surface.x &&
+        relativeHorizontalDelta > 0 &&
+        player.previousX + player.width <= previousSurfaceX &&
         player.x + player.width > surface.x &&
-        player.y + player.height > surface.y &&
-        player.y < surface.y + surface.height
+        overlapsVertically
       ) {
         player.x = surface.x - player.width;
         player.velocityX = 0;
       } else if (
-        player.velocityX < 0 &&
-        player.previousX >= surface.x + surface.width &&
+        relativeHorizontalDelta < 0 &&
+        player.previousX >= previousSurfaceX + surface.width &&
         player.x < surface.x + surface.width &&
-        player.y + player.height > surface.y &&
-        player.y < surface.y + surface.height
+        overlapsVertically
       ) {
         player.x = surface.x + surface.width;
         player.velocityX = 0;
@@ -258,25 +307,40 @@ export function createPlayer({
 
     player.y += player.velocityY * delta;
     player.grounded = false;
+    groundedPlatformId = null;
 
-    for (const surface of solidSurfaces) {
+    for (const surface of surfaces) {
       if (!overlapOnX(player, surface)) {
         continue;
       }
 
+      const previousSurfaceY = surface.previousY ?? surface.y;
+      const surfaceDeltaY = surface.y - previousSurfaceY;
       const previousBottom = player.previousY + player.height;
       const nextBottom = player.y + player.height;
+      const relativeVerticalDelta =
+        player.y - player.previousY - surfaceDeltaY;
       if (
-        player.velocityY >= 0 &&
-        previousBottom <= surface.y &&
+        relativeVerticalDelta >= 0 &&
+        previousBottom <= previousSurfaceY &&
         nextBottom >= surface.y
       ) {
         player.y = surface.y - player.height;
         player.velocityY = 0;
         player.grounded = true;
+        groundedPlatformId = surface.carry ? surface.id : null;
       } else if (
-        player.velocityY < 0 &&
-        player.previousY >= surface.y + surface.height &&
+        surfaceDeltaY < 0 &&
+        previousBottom <= previousSurfaceY &&
+        nextBottom >= surface.y
+      ) {
+        player.y = surface.y - player.height;
+        player.velocityY = 0;
+        player.grounded = true;
+        groundedPlatformId = surface.carry ? surface.id : null;
+      } else if (
+        relativeVerticalDelta < 0 &&
+        player.previousY >= previousSurfaceY + surface.height &&
         player.y <= surface.y + surface.height
       ) {
         player.y = surface.y + surface.height;
@@ -402,6 +466,8 @@ export function createPlayer({
     takeDamage,
     restoreHealth,
     setAbilityModifiers,
+    setCheckpoint,
+    respawnAtCheckpoint,
     setKey,
     update,
     draw,

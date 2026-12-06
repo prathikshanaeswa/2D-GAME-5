@@ -177,6 +177,20 @@ export function createAudioManager(storage = window.localStorage) {
         scheduleTone({ frequency: 523.25, duration: 0.12, volume: 0.11, type: "triangle" });
         scheduleTone({ frequency: 783.99, duration: 0.16, volume: 0.1, delay: 0.08, type: "triangle" });
       },
+      switch: () => {
+        scheduleTone({ frequency: 392, duration: 0.1, volume: 0.1, type: "square" });
+        scheduleTone({ frequency: 587.33, duration: 0.12, volume: 0.08, delay: 0.07, type: "triangle" });
+      },
+      doorOpen: () => scheduleTone({ frequency: 220, duration: 0.2, volume: 0.11, type: "triangle" }),
+      doorClose: () => scheduleTone({ frequency: 130, duration: 0.16, volume: 0.1, type: "square" }),
+      elevator: () => {
+        scheduleTone({ frequency: 180, duration: 0.18, volume: 0.1, type: "triangle" });
+        scheduleTone({ frequency: 270, duration: 0.14, volume: 0.08, delay: 0.12, type: "triangle" });
+      },
+      checkpoint: () => {
+        scheduleTone({ frequency: 523.25, duration: 0.12, volume: 0.1, type: "triangle" });
+        scheduleTone({ frequency: 659.25, duration: 0.18, volume: 0.09, delay: 0.1, type: "triangle" });
+      },
       shieldBlock: () => {
         scheduleTone({ frequency: 280, duration: 0.08, volume: 0.1, type: "square" });
         scheduleTone({ frequency: 420, duration: 0.12, volume: 0.09, delay: 0.06, type: "triangle" });
