@@ -1,4 +1,8 @@
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "../config.js";
+import {
+  LOGICAL_HEIGHT,
+  LOGICAL_WIDTH,
+  WORLD_WIDTH,
+} from "../config.js";
 import {
   drawBackground,
   drawGround,
@@ -10,6 +14,17 @@ const SILOS = [
   { x: 286, y: 203, width: 164, height: 267, grainLevel: 0.72 },
   { x: 715, y: 166, width: 197, height: 304, grainLevel: 0.55 },
 ];
+const THEMED_LEVELS = new Set([
+  "rock",
+  "garden",
+  "bridge",
+  "crystal",
+  "sky",
+  "hills",
+  "ruins",
+  "mountain",
+  "final",
+]);
 
 function drawBackWall(context) {
   const wall = context.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
@@ -266,37 +281,13 @@ function drawFloorAndAtmosphere(context) {
   context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 }
 
-export function drawElevatorScene(context, cameraX = 0, level = null) {
-  drawBackground(context, cameraX);
-  if (level?.theme) {
-    const palettes = {
-      rock: ["#343b3a", "#787866"],
-      garden: ["#29483a", "#7e9b67"],
-      bridge: ["#4c4334", "#9a7a50"],
-      crystal: ["#29343f", "#7765a0"],
-      sky: ["#4d6970", "#b3c8bf"],
-      hills: ["#454f40", "#8b8061"],
-      ruins: ["#4b4438", "#9b8a67"],
-      mountain: ["#35434a", "#9a9b91"],
-      final: ["#302f43", "#9a7ab0"],
-    };
-    const palette = palettes[level.theme];
-    if (palette) {
-      context.save();
-      context.fillStyle = level.theme === "crystal"
-        ? "rgb(92 75 140 / 12%)"
-        : level.theme === "sky"
-          ? "rgb(155 205 220 / 10%)"
-          : level.theme === "final"
-            ? "rgb(112 82 145 / 16%)"
-            : "rgb(30 35 32 / 12%)";
-      context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-      context.restore();
-    }
-  }
+let cachedStaticScene = null;
+let cachedStaticSceneLevel = null;
+let cachedStaticSceneScaleX = 0;
+let cachedStaticSceneScaleY = 0;
 
+function drawStaticElevatorScene(context, level) {
   context.save();
-  context.translate(-cameraX, 0);
   drawBackWall(context);
   for (let index = 0; index < SILOS.length; index += 1) {
     drawSilo(context, SILOS[index], index);
@@ -341,5 +332,90 @@ export function drawElevatorScene(context, cameraX = 0, level = null) {
   drawSupportBeams(context);
   drawHopper(context);
   context.restore();
+  context.restore();
+}
+
+function getStaticScene(context, level) {
+  const transform = context.getTransform?.();
+  const scaleX = Math.abs(transform?.a ?? 1);
+  const scaleY = Math.abs(transform?.d ?? 1);
+  const worldWidth = Math.max(
+    LOGICAL_WIDTH * 2,
+    level?.worldWidth ?? WORLD_WIDTH,
+  );
+  const canvasWidth = Math.ceil(worldWidth * scaleX);
+  const canvasHeight = Math.ceil(LOGICAL_HEIGHT * scaleY);
+  if (
+    cachedStaticScene &&
+    cachedStaticSceneLevel === level &&
+    cachedStaticScene.width === canvasWidth &&
+    cachedStaticScene.height === canvasHeight &&
+    cachedStaticSceneScaleX === scaleX &&
+    cachedStaticSceneScaleY === scaleY
+  ) {
+    return cachedStaticScene;
+  }
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvasWidth;
+  canvas.height = canvasHeight;
+  const staticContext = canvas.getContext("2d");
+  if (!staticContext) {
+    return null;
+  }
+
+  staticContext.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+  drawStaticElevatorScene(staticContext, level);
+
+  cachedStaticScene = { canvas, width: canvasWidth, height: canvasHeight, worldWidth };
+  cachedStaticSceneLevel = level;
+  cachedStaticSceneScaleX = scaleX;
+  cachedStaticSceneScaleY = scaleY;
+  return cachedStaticScene;
+}
+
+export function clearElevatorSceneCache() {
+  cachedStaticScene = null;
+  cachedStaticSceneLevel = null;
+  cachedStaticSceneScaleX = 0;
+  cachedStaticSceneScaleY = 0;
+}
+
+export function drawElevatorScene(context, cameraX = 0, level = null) {
+  drawBackground(context, cameraX);
+  if (THEMED_LEVELS.has(level?.theme)) {
+    context.save();
+    context.fillStyle = level.theme === "crystal"
+      ? "rgb(92 75 140 / 12%)"
+      : level.theme === "sky"
+        ? "rgb(155 205 220 / 10%)"
+        : level.theme === "final"
+          ? "rgb(112 82 145 / 16%)"
+          : "rgb(30 35 32 / 12%)";
+    context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    context.restore();
+  }
+
+  const staticScene = getStaticScene(context, level);
+  if (staticScene) {
+    context.save();
+    context.translate(-cameraX, 0);
+    context.drawImage(
+      staticScene.canvas,
+      0,
+      0,
+      staticScene.worldWidth,
+      LOGICAL_HEIGHT,
+    );
+    context.restore();
+    return;
+  }
+
+  context.save();
+  context.translate(-cameraX, 0);
+  drawStaticElevatorScene(context, level);
   context.restore();
 }

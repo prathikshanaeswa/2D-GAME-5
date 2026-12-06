@@ -1,6 +1,7 @@
 import { LOGICAL_HEIGHT } from "../config.js";
 import { getSolidSurfaces } from "../environment/world.js";
 import { POWER_UP_CONFIG } from "./powerUpConfig.js";
+import { isRectVisibleInCamera, isVisibleInCamera } from "../rendering/visibility.js";
 
 const PICKUP_SIZE = 28;
 const COLLECTION_EFFECT_DURATION = 0.62;
@@ -204,9 +205,12 @@ export function createPowerUpSystem(abilityManager, onCollect = () => {}) {
     }
   }
 
-  function draw(context, elapsedSeconds) {
+  function draw(context, elapsedSeconds, cameraX = 0) {
     for (const pickup of pickups) {
-      if (pickup.collected) {
+      if (
+        pickup.collected ||
+        !isVisibleInCamera(pickup, cameraX)
+      ) {
         continue;
       }
 
@@ -242,6 +246,9 @@ export function createPowerUpSystem(abilityManager, onCollect = () => {}) {
     }
 
     for (const effect of effects) {
+      if (!isRectVisibleInCamera(effect.x - 24, effect.y - 36, 48, 72, cameraX)) {
+        continue;
+      }
       const progress = effect.age / COLLECTION_EFFECT_DURATION;
       context.save();
       context.globalAlpha = 1 - progress;

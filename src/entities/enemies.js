@@ -4,6 +4,7 @@ import {
   getEnemyTypeConfig,
   getLevelDifficulty,
 } from "./enemyConfig.js";
+import { isVisibleInCamera } from "../rendering/visibility.js";
 
 const ENEMY_LAYOUT = Object.freeze([
   {
@@ -170,6 +171,7 @@ export function createEnemySystem({
   let enemies = definitions.map((enemy) =>
     createEnemy(enemy, worldWidth, difficulty),
   );
+  const collisionSurfaces = [];
 
   function reset() {
     enemies = definitions.map((enemy) =>
@@ -596,7 +598,14 @@ export function createEnemySystem({
     if (!Array.isArray(dynamicSurfaces) || !Array.isArray(hazards)) {
       throw new TypeError("Enemy environment surfaces and hazards must be arrays");
     }
-    const surfaces = [...solidSurfaces, ...dynamicSurfaces];
+    collisionSurfaces.length = 0;
+    for (const surface of solidSurfaces) {
+      collisionSurfaces.push(surface);
+    }
+    for (const surface of dynamicSurfaces) {
+      collisionSurfaces.push(surface);
+    }
+    const surfaces = collisionSurfaces;
 
     for (let index = enemies.length - 1; index >= 0; index -= 1) {
       const enemy = enemies[index];
@@ -795,8 +804,11 @@ export function createEnemySystem({
     context.restore();
   }
 
-  function draw(context) {
+  function draw(context, cameraX = 0) {
     for (const enemy of enemies) {
+      if (!isVisibleInCamera(enemy, cameraX)) {
+        continue;
+      }
       context.save();
       if (enemy.behavior === "dead") {
         context.globalAlpha = Math.max(

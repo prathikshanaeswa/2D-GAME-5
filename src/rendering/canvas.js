@@ -64,6 +64,10 @@ export function initializeCanvas(canvas, drawScene) {
     throw new Error("Unable to initialize the game canvas.");
   }
 
+  function draw() {
+    drawScene(context);
+  }
+
   function resize() {
     const bounds = canvas.getBoundingClientRect();
     if (bounds.width === 0 || bounds.height === 0) {
@@ -91,7 +95,7 @@ export function initializeCanvas(canvas, drawScene) {
   resize();
 
   return {
-    redraw: resize,
+    redraw: draw,
     destroy() {
       observer.disconnect();
       window.removeEventListener("resize", resize);

@@ -1,4 +1,5 @@
 import { LOGICAL_HEIGHT, PLAYER_CONFIG } from "../config.js";
+import { isVisibleInCamera } from "../rendering/visibility.js";
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const INTERACTION_RADIUS = 74;
@@ -48,6 +49,7 @@ export function createInteractiveEnvironment(movingPlatforms, {
   let doors = [];
   let checkpoints = [];
   let activeCheckpointId = null;
+  const interactionCenter = { x: 0, y: 0 };
 
   function reset({ checkpointId = null } = {}) {
     switches = switches.map((item) => ({ ...item, active: false }));
@@ -140,30 +142,47 @@ export function createInteractiveEnvironment(movingPlatforms, {
   }
 
   function getNearbyObject(player) {
-    const center = {
-      x: player.x + player.width / 2,
-      y: player.y + player.height / 2,
-    };
-    const candidates = [
-      ...switches.map((item) => ({ ...item, kind: "switch" })),
-      ...movingPlatforms.elevatorStates.map((item) => ({
-        ...item,
-        kind: "elevator",
-      })),
-      ...doors.map((item) => ({
-        ...item,
-        kind: "door",
-        open: isDoorOpen(item),
-      })),
-    ];
+    interactionCenter.x = player.x + player.width / 2;
+    interactionCenter.y = player.y + player.height / 2;
+    let nearestObject = null;
+    let nearestKind = null;
+    let nearestDistance = Number.POSITIVE_INFINITY;
 
-    return candidates
-      .map((item) => ({
-        item,
-        distance: distanceToBounds(center, item),
-      }))
-      .filter(({ distance }) => distance <= INTERACTION_RADIUS)
-      .sort((first, second) => first.distance - second.distance)[0]?.item ?? null;
+    for (const item of switches) {
+      const distance = distanceToBounds(interactionCenter, item);
+      if (distance <= INTERACTION_RADIUS && distance < nearestDistance) {
+        nearestObject = item;
+        nearestKind = "switch";
+        nearestDistance = distance;
+      }
+    }
+
+    for (const item of movingPlatforms.elevatorStates) {
+      const distance = distanceToBounds(interactionCenter, item);
+      if (distance <= INTERACTION_RADIUS && distance < nearestDistance) {
+        nearestObject = item;
+        nearestKind = "elevator";
+        nearestDistance = distance;
+      }
+    }
+
+    for (const item of doors) {
+      const distance = distanceToBounds(interactionCenter, item);
+      if (distance <= INTERACTION_RADIUS && distance < nearestDistance) {
+        nearestObject = item;
+        nearestKind = "door";
+        nearestDistance = distance;
+      }
+    }
+
+    if (!nearestObject) {
+      return null;
+    }
+    const result = { ...nearestObject, kind: nearestKind };
+    if (nearestKind === "door") {
+      result.open = isDoorOpen(nearestObject);
+    }
+    return result;
   }
 
   function getPrompt(player) {
@@ -243,8 +262,11 @@ export function createInteractiveEnvironment(movingPlatforms, {
     }
   }
 
-  function draw(context, elapsedSeconds) {
+  function draw(context, elapsedSeconds, cameraX = 0) {
     for (const door of doors) {
+      if (!isVisibleInCamera(door, cameraX)) {
+        continue;
+      }
       const open = isDoorOpen(door);
       context.save();
       context.fillStyle = "#353a32";
@@ -266,6 +288,9 @@ export function createInteractiveEnvironment(movingPlatforms, {
     }
 
     for (const item of switches) {
+      if (!isVisibleInCamera(item, cameraX)) {
+        continue;
+      }
       context.save();
       context.fillStyle = "#353a32";
       context.fillRect(item.x + item.width / 2 - 5, item.y + 12, 10, item.height - 12);
@@ -285,6 +310,9 @@ export function createInteractiveEnvironment(movingPlatforms, {
     }
 
     for (const checkpoint of checkpoints) {
+      if (!isVisibleInCamera(checkpoint, cameraX)) {
+        continue;
+      }
       const active = checkpoint.id === activeCheckpointId;
       const centerX = checkpoint.x + checkpoint.width / 2;
       const centerY = checkpoint.y + checkpoint.height / 2;

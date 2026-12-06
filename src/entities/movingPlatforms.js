@@ -1,4 +1,5 @@
 import { LOGICAL_HEIGHT } from "../config.js";
+import { isVisibleInCamera } from "../rendering/visibility.js";
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const MAX_DELTA = 1 / 20;
@@ -213,8 +214,11 @@ export function createMovingPlatformSystem() {
     return true;
   }
 
-  function draw(context) {
+  function draw(context, cameraX = 0) {
     for (const platform of platforms) {
+      if (!isVisibleInCamera(platform, cameraX)) {
+        continue;
+      }
       context.save();
       context.fillStyle = platform.type === "elevator" ? "#777f72" : "#786b53";
       context.fillRect(platform.x, platform.y + 4, platform.width, platform.height - 4);

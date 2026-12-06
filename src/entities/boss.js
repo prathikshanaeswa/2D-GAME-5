@@ -1,5 +1,6 @@
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "../config.js";
 import { getSolidSurfaces } from "../environment/world.js";
+import { isVisibleInCamera } from "../rendering/visibility.js";
 
 const INTRO_DURATION = 2.25;
 const DEFEAT_DURATION = 1.4;
@@ -427,8 +428,12 @@ export function createBossSystem({
     context.restore();
   }
 
-  function draw(context) {
-    if (!boss || boss.defeatAnimationComplete) {
+  function draw(context, cameraX = 0) {
+    if (
+      !boss ||
+      boss.defeatAnimationComplete ||
+      !isVisibleInCamera(boss, cameraX, 80)
+    ) {
       return;
     }
 

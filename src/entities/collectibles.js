@@ -1,4 +1,5 @@
 import { COLLECTIBLE_SCORES } from "../config.js";
+import { isRectVisibleInCamera } from "../rendering/visibility.js";
 
 const COLLECTIBLE_LAYOUT = Object.freeze([
   { id: "coin-1", type: "coin", x: 132, y: 356 },
@@ -83,9 +84,12 @@ export function createCollectibleSystem(
     return elapsedSeconds;
   }
 
-  function draw(context, elapsedSeconds) {
+  function draw(context, elapsedSeconds, cameraX = 0) {
     for (const item of collectibles) {
-      if (item.collected) {
+      if (
+        item.collected ||
+        !isRectVisibleInCamera(item.x - 14, item.y - 14, 28, 28, cameraX)
+      ) {
         continue;
       }
 
@@ -133,6 +137,17 @@ export function createCollectibleSystem(
 
     for (const effect of effects) {
       const rise = effect.age * 48;
+      if (
+        !isRectVisibleInCamera(
+          effect.x - 34,
+          effect.y - rise - 34,
+          68,
+          68,
+          cameraX,
+        )
+      ) {
+        continue;
+      }
       context.save();
       context.globalAlpha = Math.max(0, 1 - effect.age / 0.65);
       context.fillStyle = "#ffe29a";

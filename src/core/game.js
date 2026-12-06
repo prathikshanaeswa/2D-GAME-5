@@ -1,7 +1,10 @@
 import { GAME_STATES, LOGICAL_WIDTH } from "../config.js";
 import { createGameState } from "./gameState.js";
 import { initializeCanvas } from "../rendering/canvas.js";
-import { drawElevatorScene } from "../rendering/scene.js";
+import {
+  clearElevatorSceneCache,
+  drawElevatorScene,
+} from "../rendering/scene.js";
 import { drawGrid } from "../rendering/grid.js";
 import { createScreens } from "../ui/screens.js";
 import { createPlayer } from "../entities/player.js";
@@ -19,6 +22,15 @@ import { createAbilityManager } from "./abilityManager.js";
 import { createPowerUpSystem } from "../entities/powerUps.js";
 import { createMovingPlatformSystem } from "../entities/movingPlatforms.js";
 import { createInteractiveEnvironment } from "../entities/interactiveEnvironment.js";
+import { isVisibleInCamera } from "../rendering/visibility.js";
+
+const FIXED_TIMESTEP = 1 / 60;
+const FIXED_STEP_EPSILON = FIXED_TIMESTEP * 1e-9;
+const MAX_FRAME_DELTA = FIXED_TIMESTEP * 5;
+
+function isAnimatedGameState(state) {
+  return state === GAME_STATES.PLAYING || state === GAME_STATES.BOSS_INTRO;
+}
 
 export function initializeGame({ canvas, screenContainer }) {
   const noticeHost = screenContainer.parentElement || document.body;
@@ -164,6 +176,11 @@ export function initializeGame({ canvas, screenContainer }) {
   const levelManager = createLevelManager();
   let levelStartScore = { score: 0, coins: 0, gems: 0 };
   let elapsedSeconds = 0;
+  const collisionSurfaces = [];
+  const enemyEnvironment = {
+    solidSurfaces: collisionSurfaces,
+    hazards: [],
+  };
 
   function configureCurrentLevel({
     resetProgress = false,
@@ -171,6 +188,8 @@ export function initializeGame({ canvas, screenContainer }) {
   } = {}) {
     const level = levelManager.currentLevel;
     abilityManager.clear();
+    collisionSurfaces.length = 0;
+    enemyEnvironment.hazards = [];
     player.configureLevel(level);
     player.setControlsEnabled(true);
     camera.configureWorld(level.worldWidth);
@@ -303,7 +322,10 @@ export function initializeGame({ canvas, screenContainer }) {
     gameState.transition(GAME_STATES.VICTORY);
   }
 
-  function drawGoal(context, level) {
+  function drawGoal(context, level, cameraX) {
+    if (!isVisibleInCamera(level.goal, cameraX)) {
+      return;
+    }
     context.save();
     context.translate(level.goal.x, level.goal.y);
     context.fillStyle = "rgb(15 18 16 / 65%)";
@@ -323,22 +345,21 @@ export function initializeGame({ canvas, screenContainer }) {
   const drawGameScene = (context) => {
     drawElevatorScene(context, camera.x, levelManager.currentLevel);
     const state = gameState.get();
-    const shouldDrawGameplay = [
-      GAME_STATES.PLAYING,
-      GAME_STATES.BOSS_INTRO,
-      GAME_STATES.BOSS_REWARD,
-    ].includes(state);
+    const shouldDrawGameplay =
+      state === GAME_STATES.PLAYING ||
+      state === GAME_STATES.BOSS_INTRO ||
+      state === GAME_STATES.BOSS_REWARD;
     if (shouldDrawGameplay) {
       context.save();
       context.translate(-camera.x, 0);
-      movingPlatforms.draw(context);
-      interactiveEnvironment.draw(context, elapsedSeconds);
-      collectibles.draw(context, elapsedSeconds);
-      powerUps.draw(context, elapsedSeconds);
-      enemies.draw(context);
-      hazards.draw(context);
-      boss.draw(context);
-      drawGoal(context, levelManager.currentLevel);
+      movingPlatforms.draw(context, camera.x);
+      interactiveEnvironment.draw(context, elapsedSeconds, camera.x);
+      collectibles.draw(context, elapsedSeconds, camera.x);
+      powerUps.draw(context, elapsedSeconds, camera.x);
+      enemies.draw(context, camera.x);
+      hazards.draw(context, camera.x);
+      boss.draw(context, camera.x);
+      drawGoal(context, levelManager.currentLevel, camera.x);
       player.draw(context);
       context.restore();
 
@@ -506,9 +527,23 @@ export function initializeGame({ canvas, screenContainer }) {
     }
     screens.render(state);
     canvasRenderer.redraw();
+    if (isAnimatedGameState(state)) {
+      startAnimationLoop();
+    } else {
+      stopAnimationLoop();
+    }
   });
 
   screens.render(gameState.get());
+
+  function initializeAudio() {
+    audioManager.initialize();
+  }
+  function handleButtonClick(event) {
+    if (event.target instanceof HTMLButtonElement) {
+      audioManager.playEffect("button");
+    }
+  }
 
   window.addEventListener("keydown", player.handleKeyDown);
   function handleInteractionKeyDown(event) {
@@ -525,39 +560,37 @@ export function initializeGame({ canvas, screenContainer }) {
   window.addEventListener("keydown", handleInteractionKeyDown);
   window.addEventListener("keyup", player.handleKeyUp);
   window.addEventListener("blur", player.clearKeys);
-  window.addEventListener("pointerdown", () => audioManager.initialize(), { once: true });
-  window.addEventListener("keydown", () => audioManager.initialize(), { once: true });
-  window.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLButtonElement) {
-      audioManager.playEffect("button");
-    }
-  }, true);
+  window.addEventListener("pointerdown", initializeAudio, { once: true });
+  window.addEventListener("keydown", initializeAudio, { once: true });
+  window.addEventListener("click", handleButtonClick, true);
 
   let previousTimestamp = null;
   let animationFrameId = null;
+  let animationLoopActive = false;
+  let updateAccumulator = 0;
 
-  function animationLoop(timestamp) {
-    if (previousTimestamp === null) {
-      previousTimestamp = timestamp;
-    }
-
-    const deltaSeconds = (timestamp - previousTimestamp) / 1000;
-    previousTimestamp = timestamp;
-
+  function updateGame(deltaSeconds) {
     const state = gameState.get();
     if (state === GAME_STATES.PLAYING) {
       abilityManager.update(deltaSeconds);
       movingPlatforms.update(deltaSeconds);
-      player.update(deltaSeconds, [
-        ...movingPlatforms.surfaces,
-        ...interactiveEnvironment.solidSurfaces,
-      ]);
+
+      collisionSurfaces.length = 0;
+      for (const surface of movingPlatforms.surfaces) {
+        collisionSurfaces.push(surface);
+      }
+      for (const surface of interactiveEnvironment.solidSurfaces) {
+        collisionSurfaces.push(surface);
+      }
+
+      player.update(deltaSeconds, collisionSurfaces);
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
       interactiveEnvironment.update(player.state);
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
       powerUps.update(deltaSeconds, player.state);
       hazards.update(deltaSeconds, player.state);
+      enemyEnvironment.hazards = hazards.state;
 
       if (boss.beginIntroduction(player.state)) {
         player.setControlsEnabled(false);
@@ -567,13 +600,7 @@ export function initializeGame({ canvas, screenContainer }) {
 
       if (gameState.get() === GAME_STATES.PLAYING) {
         if (boss.state?.phase !== "defeated") {
-          enemies.update(deltaSeconds, player.state, {
-            solidSurfaces: [
-              ...movingPlatforms.surfaces,
-              ...interactiveEnvironment.solidSurfaces,
-            ],
-            hazards: hazards.state,
-          });
+          enemies.update(deltaSeconds, player.state, enemyEnvironment);
         }
 
         const bossDefeatAnimationComplete =
@@ -621,20 +648,79 @@ export function initializeGame({ canvas, screenContainer }) {
         gameState.transition(GAME_STATES.PLAYING);
       }
     }
+  }
 
-    canvasRenderer.redraw();
+  function animationLoop(timestamp) {
+    animationFrameId = null;
+    if (!animationLoopActive) {
+      return;
+    }
+
+    if (previousTimestamp === null) {
+      previousTimestamp = timestamp;
+    }
+    const elapsed = Math.max(0, (timestamp - previousTimestamp) / 1000);
+    previousTimestamp = timestamp;
+    updateAccumulator = Math.min(
+      updateAccumulator + Math.min(elapsed, MAX_FRAME_DELTA),
+      MAX_FRAME_DELTA,
+    );
+
+    const stateBeforeUpdate = gameState.get();
+    let updateCount = 0;
+    while (
+      updateAccumulator + FIXED_STEP_EPSILON >= FIXED_TIMESTEP &&
+      updateCount < 5 &&
+      isAnimatedGameState(gameState.get())
+    ) {
+      updateGame(FIXED_TIMESTEP);
+      updateAccumulator = Math.max(0, updateAccumulator - FIXED_TIMESTEP);
+      updateCount += 1;
+    }
+
+    if (gameState.get() === stateBeforeUpdate) {
+      canvasRenderer.redraw();
+    }
+
+    if (animationLoopActive && isAnimatedGameState(gameState.get())) {
+      animationFrameId = window.requestAnimationFrame(animationLoop);
+    } else {
+      animationLoopActive = false;
+      previousTimestamp = null;
+      updateAccumulator = 0;
+    }
+  }
+
+  function startAnimationLoop() {
+    if (animationLoopActive) {
+      return;
+    }
+    animationLoopActive = true;
+    previousTimestamp = null;
+    updateAccumulator = 0;
     animationFrameId = window.requestAnimationFrame(animationLoop);
   }
 
-  animationFrameId = window.requestAnimationFrame(animationLoop);
+  function stopAnimationLoop() {
+    animationLoopActive = false;
+    previousTimestamp = null;
+    updateAccumulator = 0;
+    if (animationFrameId !== null) {
+      window.cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+  }
 
   return {
     destroy() {
-      window.cancelAnimationFrame(animationFrameId);
+      stopAnimationLoop();
       window.removeEventListener("keydown", player.handleKeyDown);
       window.removeEventListener("keydown", handleInteractionKeyDown);
       window.removeEventListener("keyup", player.handleKeyUp);
       window.removeEventListener("blur", player.clearKeys);
+      window.removeEventListener("pointerdown", initializeAudio);
+      window.removeEventListener("keydown", initializeAudio);
+      window.removeEventListener("click", handleButtonClick, true);
       audioManager.cleanup();
       if (persistenceNoticeTimer !== null) {
         window.clearTimeout(persistenceNoticeTimer);
@@ -642,6 +728,7 @@ export function initializeGame({ canvas, screenContainer }) {
       persistenceNotice.remove();
       unsubscribe();
       canvasRenderer.destroy();
+      clearElevatorSceneCache();
     },
   };
 }

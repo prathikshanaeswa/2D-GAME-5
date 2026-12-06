@@ -1,5 +1,6 @@
 import { LOGICAL_HEIGHT, PLAYER_CONFIG } from "../config.js";
 import { getSolidSurfaces } from "../environment/world.js";
+import { isVisibleInCamera } from "../rendering/visibility.js";
 
 const HAZARD_TYPES = new Set([
   "static",
@@ -378,8 +379,11 @@ export function createHazardSystem({
     context.restore();
   }
 
-  function draw(context) {
+  function draw(context, cameraX = 0) {
     for (const hazard of hazards) {
+      if (!isVisibleInCamera(hazard, cameraX)) {
+        continue;
+      }
       context.save();
       if (hazard.type === "static") {
         drawSpikes(context, hazard, "#b87551");

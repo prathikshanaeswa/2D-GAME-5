@@ -34,6 +34,7 @@ export function createPlayer({
   };
   const keys = new Set();
   const jumpKeys = new Set([" ", "Spacebar"]);
+  const collisionSurfaces = [];
 
   const player = {
     x: spawn.x,
@@ -269,7 +270,13 @@ export function createPlayer({
       return;
     }
 
-    const surfaces = [...solidSurfaces, ...additionalSurfaces];
+    collisionSurfaces.length = 0;
+    for (const surface of solidSurfaces) {
+      collisionSurfaces.push(surface);
+    }
+    for (const surface of additionalSurfaces) {
+      collisionSurfaces.push(surface);
+    }
     const wasGrounded = player.grounded;
     player.coyoteTime = wasGrounded
       ? COYOTE_TIME
@@ -328,7 +335,7 @@ export function createPlayer({
     player.x = Math.max(0, Math.min(worldWidth - player.width, player.x));
 
     const horizontalDelta = player.x - player.previousX;
-    for (const surface of surfaces) {
+    for (const surface of collisionSurfaces) {
       const previousSurfaceX = surface.previousX ?? surface.x;
       const surfaceDeltaX = surface.x - previousSurfaceX;
       const relativeHorizontalDelta = horizontalDelta - surfaceDeltaX;
@@ -359,7 +366,7 @@ export function createPlayer({
     player.grounded = false;
     groundedPlatformId = null;
 
-    for (const surface of surfaces) {
+    for (const surface of collisionSurfaces) {
       if (!overlapOnX(player, surface)) {
         continue;
       }
