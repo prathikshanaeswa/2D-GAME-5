@@ -9,6 +9,7 @@ import { createCamera } from "./camera.js";
 import { createScoreManager } from "./score.js";
 import { createCollectibleSystem } from "../entities/collectibles.js";
 import { createEnemySystem } from "../entities/enemies.js";
+import { createHazardSystem } from "../entities/hazards.js";
 import { createBossSystem } from "../entities/boss.js";
 import { createLevelManager } from "./levelManager.js";
 import { createProgressManager } from "./progressManager.js";
@@ -49,6 +50,10 @@ export function initializeGame({ canvas, screenContainer }) {
     onHit: () => audioManager.playEffect("enemyHit"),
     onDeath: () => audioManager.playEffect("enemyDefeated"),
   });
+  const hazards = createHazardSystem({
+    onWarning: () => audioManager.playEffect("hazardWarning"),
+    onActivate: () => audioManager.playEffect("hazardActivate"),
+  });
   const boss = createBossSystem({
     onAttack: (attacker, type, hitsPlayer) => {
       audioManager.playEffect(
@@ -85,6 +90,7 @@ export function initializeGame({ canvas, screenContainer }) {
     camera.configureWorld(level.worldWidth);
     collectibles.configureLevel(level);
     enemies.configureLevel(level);
+    hazards.configureLevel(level);
     boss.configureLevel(level);
     bossRewardSummary = null;
     elapsedSeconds = 0;
@@ -207,6 +213,7 @@ export function initializeGame({ canvas, screenContainer }) {
       context.translate(-camera.x, 0);
       collectibles.draw(context, elapsedSeconds);
       enemies.draw(context);
+      hazards.draw(context);
       boss.draw(context);
       drawGoal(context, levelManager.currentLevel);
       player.draw(context);
@@ -282,6 +289,7 @@ export function initializeGame({ canvas, screenContainer }) {
       scoreManager.reset();
       collectibles.reset();
       enemies.reset();
+      hazards.reset();
       elapsedSeconds = 0;
       levelManager.returnToTitle();
       configureCurrentLevel();
@@ -320,6 +328,7 @@ export function initializeGame({ canvas, screenContainer }) {
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
+      hazards.update(deltaSeconds, player.state);
 
       if (boss.beginIntroduction(player.state)) {
         player.setControlsEnabled(false);
@@ -350,6 +359,10 @@ export function initializeGame({ canvas, screenContainer }) {
           const bossCollision = boss.checkPlayerCollision(player.state);
           if (bossCollision) {
             damagePlayer(bossCollision.x + bossCollision.width / 2);
+          }
+
+          for (const hazard of hazards.checkPlayerCollision(player.state)) {
+            damagePlayer(hazard.x + hazard.width / 2);
           }
         }
 
