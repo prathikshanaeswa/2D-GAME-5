@@ -98,6 +98,11 @@ function createEnemy(definition, worldWidth, difficulty) {
     hitFlashTime: 0,
     deathTime: 0,
     lastPlayerAttackId: 0,
+    blockedTime: 0,
+    repathCooldown: 0,
+    blockedTargetX: null,
+    blockedTargetY: null,
+    supportId: null,
     behavior: "patrol",
     direction: 1,
     animationTime: 0,
@@ -113,6 +118,43 @@ function overlaps(first, second) {
     first.x + first.width > second.x &&
     first.y < second.y + second.height &&
     first.y + first.height > second.y
+  );
+}
+
+function segmentIntersectsBounds(start, end, bounds) {
+  let minimum = 0;
+  let maximum = 1;
+  const clip = (origin, delta, lower, upper) => {
+    if (Math.abs(delta) < 1e-8) {
+      return origin >= lower && origin <= upper;
+    }
+
+    const first = (lower - origin) / delta;
+    const second = (upper - origin) / delta;
+    minimum = Math.max(minimum, Math.min(first, second));
+    maximum = Math.min(maximum, Math.max(first, second));
+    return minimum <= maximum;
+  };
+
+  return (
+    clip(start.x, end.x - start.x, bounds.x, bounds.x + bounds.width) &&
+    clip(start.y, end.y - start.y, bounds.y, bounds.y + bounds.height) &&
+    maximum > 0.001 &&
+    minimum < 0.999
+  );
+}
+
+function hasLineOfSight(first, second, surfaces) {
+  const start = {
+    x: first.x + first.width / 2,
+    y: first.y + first.height / 2,
+  };
+  const end = {
+    x: second.x + second.width / 2,
+    y: second.y + second.height / 2,
+  };
+  return !surfaces.some((surface) =>
+    segmentIntersectsBounds(start, end, surface)
   );
 }
 
@@ -188,41 +230,196 @@ export function createEnemySystem({
     reset();
   }
 
-  function canMoveTo(enemy, nextX, nextY = enemy.y) {
+  function canMoveTo(
+    enemy,
+    nextX,
+    nextY,
+    surfaces,
+    ignoredSurfaceId = null,
+  ) {
     const nextPosition = { ...enemy, x: nextX, y: nextY };
-    return !solidSurfaces.some(
-      (surface) =>
-        overlaps(nextPosition, surface) &&
-        !overlaps(enemy, surface),
+    const sweptPosition = {
+      x: Math.min(enemy.x, nextX),
+      y: Math.min(enemy.y, nextY),
+      width: enemy.width + Math.abs(nextX - enemy.x),
+      height: enemy.height + Math.abs(nextY - enemy.y),
+    };
+
+    return !surfaces.some((surface) => {
+      if (surface.id === ignoredSurfaceId) {
+        return false;
+      }
+      if (overlaps(enemy, surface)) {
+        return false;
+      }
+      return overlaps(nextPosition, surface) || overlaps(sweptPosition, surface);
+    });
+  }
+
+  function findSupportSurface(enemy, x, y, surfaces, usePrevious = false) {
+    const enemyBottom = y + enemy.height;
+    return surfaces
+      .filter((surface) => {
+        const surfaceX = usePrevious ? surface.previousX ?? surface.x : surface.x;
+        const surfaceY = usePrevious ? surface.previousY ?? surface.y : surface.y;
+        return (
+          Math.abs(enemyBottom - surfaceY) <= 3 &&
+          x + enemy.width > surfaceX &&
+          x < surfaceX + surface.width
+        );
+      })
+      .sort((first, second) => {
+        const firstY = usePrevious ? first.previousY ?? first.y : first.y;
+        const secondY = usePrevious ? second.previousY ?? second.y : second.y;
+        return (
+          Math.abs(enemyBottom - firstY) -
+          Math.abs(enemyBottom - secondY)
+        );
+      })[0] ?? null;
+  }
+
+  function getMovementBounds(enemy, support) {
+    let minimumX = Math.max(0, enemy.leftBoundary);
+    let maximumX = Math.min(
+      worldWidth - enemy.width,
+      enemy.rightBoundary - enemy.width,
+    );
+    if (support && support.type !== "ground") {
+      minimumX = Math.max(minimumX, support.x);
+      maximumX = Math.min(maximumX, support.x + support.width - enemy.width);
+    }
+    return { minimumX, maximumX };
+  }
+
+  function hazardBounds(hazard) {
+    if (hazard.type === "falling") {
+      return {
+        x: hazard.x,
+        y: hazard.y,
+        width: hazard.width,
+        height: Math.max(hazard.height, LOGICAL_HEIGHT - hazard.y),
+      };
+    }
+    return hazard;
+  }
+
+  function isHazardDangerous(hazard) {
+    return (
+      hazard.active ||
+      ["warning", "falling", "impact"].includes(hazard.phase) ||
+      (hazard.type === "falling" && hazard.phase === "armed")
     );
   }
 
-  function moveHorizontally(enemy, distance) {
-    const minimumX = Math.max(0, enemy.leftBoundary);
-    const maximumX = Math.max(
-      minimumX,
-      Math.min(worldWidth - enemy.width, enemy.rightBoundary - enemy.width),
-    );
-    const nextX = Math.max(
-      minimumX,
-      Math.min(maximumX, enemy.x + distance),
-    );
+  function hazardBlocksMovement(enemy, nextX, nextY, hazards) {
+    const nextPosition = { ...enemy, x: nextX, y: nextY };
+    for (const hazard of hazards) {
+      if (!isHazardDangerous(hazard)) {
+        continue;
+      }
 
-    if (canMoveTo(enemy, nextX)) {
-      enemy.x = nextX;
-      return true;
+      const bounds = hazardBounds(hazard);
+      if (
+        overlaps(nextPosition, bounds) &&
+        !overlaps(enemy, bounds)
+      ) {
+        return true;
+      }
+
+      const hazardCenterX = bounds.x + bounds.width / 2;
+      const enemyCenterX = enemy.x + enemy.width / 2;
+      const movingRight = nextX > enemy.x;
+      const movingLeft = nextX < enemy.x;
+      const horizontalGap = movingRight
+        ? bounds.x - (enemy.x + enemy.width)
+        : enemy.x - (bounds.x + bounds.width);
+      const approaching = movingRight
+        ? hazardCenterX > enemyCenterX
+        : movingLeft && hazardCenterX < enemyCenterX;
+      const verticalOverlap =
+        enemy.y < bounds.y + bounds.height &&
+        enemy.y + enemy.height > bounds.y;
+      if (
+        approaching &&
+        verticalOverlap &&
+        horizontalGap >= 0 &&
+        horizontalGap <= Math.abs(nextX - enemy.x) + 12
+      ) {
+        return true;
+      }
     }
     return false;
   }
 
-  function moveVertically(enemy, distance) {
+  function moveHorizontally(enemy, distance, surfaces, hazards) {
+    const support = enemy.type === "flyer"
+      ? null
+      : findSupportSurface(enemy, enemy.x, enemy.y, surfaces);
+    const { minimumX, maximumX } = getMovementBounds(enemy, support);
+    if (maximumX < minimumX) {
+      return false;
+    }
+    const nextX = Math.max(
+      minimumX,
+      Math.min(maximumX, enemy.x + distance),
+    );
+    if (Math.abs(nextX - enemy.x) < 0.001) {
+      return false;
+    }
+
+    if (
+      !canMoveTo(enemy, nextX, enemy.y, surfaces) ||
+      hazardBlocksMovement(enemy, nextX, enemy.y, hazards) ||
+      (enemy.type !== "flyer" &&
+        !findSupportSurface(enemy, nextX, enemy.y, surfaces))
+    ) {
+      return false;
+    }
+
+    enemy.x = nextX;
+    return true;
+  }
+
+  function moveVertically(enemy, distance, surfaces, hazards) {
     const nextY = Math.max(
       24,
       Math.min(LOGICAL_HEIGHT - enemy.height - 24, enemy.y + distance),
     );
-    if (canMoveTo(enemy, enemy.x, nextY)) {
-      enemy.y = nextY;
+    if (
+      Math.abs(nextY - enemy.y) < 0.001 ||
+      !canMoveTo(enemy, enemy.x, nextY, surfaces) ||
+      hazardBlocksMovement(enemy, enemy.x, nextY, hazards)
+    ) {
+      return false;
     }
+    enemy.y = nextY;
+    return true;
+  }
+
+  function carryOnMovingPlatform(enemy, dynamicSurfaces, surfaces) {
+    if (enemy.type === "flyer") {
+      return null;
+    }
+
+    const support = enemy.supportId
+      ? dynamicSurfaces.find((surface) => surface.id === enemy.supportId)
+      : findSupportSurface(enemy, enemy.x, enemy.y, dynamicSurfaces, true);
+    if (!support?.carry) {
+      enemy.supportId = null;
+      return findSupportSurface(enemy, enemy.x, enemy.y, surfaces);
+    }
+
+    const nextX = enemy.x + (support.deltaX ?? 0);
+    const nextY = enemy.y + (support.deltaY ?? 0);
+    if (canMoveTo(enemy, nextX, nextY, surfaces, support.id)) {
+      enemy.x = nextX;
+      enemy.y = nextY;
+      enemy.supportId = support.id;
+      return findSupportSurface(enemy, enemy.x, enemy.y, surfaces);
+    }
+
+    enemy.supportId = null;
+    return findSupportSurface(enemy, enemy.x, enemy.y, surfaces);
   }
 
   function getMovementSpeed(enemy) {
@@ -243,36 +440,41 @@ export function createEnemySystem({
     return enemy.speed;
   }
 
-  function patrol(enemy, delta) {
+  function patrol(enemy, delta, surfaces, hazards) {
     const speed = getMovementSpeed(enemy);
+    const originalDirection = enemy.direction;
     const moved = moveHorizontally(
       enemy,
       enemy.direction * speed * delta,
+      surfaces,
+      hazards,
     );
     if (!moved) {
-      enemy.direction *= -1;
-    }
-
-    const minimumX = Math.max(0, enemy.leftBoundary);
-    const maximumX = Math.max(
-      minimumX,
-      Math.min(worldWidth - enemy.width, enemy.rightBoundary - enemy.width),
-    );
-    if (enemy.x <= minimumX) {
-      enemy.direction = 1;
-    } else if (enemy.x >= maximumX) {
-      enemy.direction = -1;
+      enemy.direction = -originalDirection;
+      if (
+        !moveHorizontally(
+          enemy,
+          enemy.direction * speed * delta,
+          surfaces,
+          hazards,
+        )
+      ) {
+        enemy.direction = originalDirection;
+        enemy.movementMode = "idle";
+      }
     }
 
     if (enemy.movementPattern === "fly") {
       const targetY =
         enemy.baseY +
         Math.sin(enemy.animationTime * 2.4 + enemy.startX * 0.01) * 18;
-      moveVertically(enemy, targetY - enemy.y);
+      moveVertically(enemy, targetY - enemy.y, surfaces, hazards);
     }
   }
 
-  function chase(enemy, player, delta) {
+  function chase(enemy, player, delta, surfaces, hazards) {
+    const startX = enemy.x;
+    const startY = enemy.y;
     const enemyCenterX = enemy.x + enemy.width / 2;
     const playerCenterX = player.x + player.width / 2;
     const direction = Math.sign(playerCenterX - enemyCenterX);
@@ -280,7 +482,7 @@ export function createEnemySystem({
     if (direction !== 0) {
       enemy.direction = direction;
       const speed = getMovementSpeed(enemy) * 1.25;
-      moveHorizontally(enemy, direction * speed * delta);
+      moveHorizontally(enemy, direction * speed * delta, surfaces, hazards);
     }
 
     if (enemy.movementPattern === "fly") {
@@ -293,7 +495,29 @@ export function createEnemySystem({
         -maxVerticalStep,
         Math.min(maxVerticalStep, targetY - enemy.y),
       );
-      moveVertically(enemy, verticalDistance);
+      moveVertically(enemy, verticalDistance, surfaces, hazards);
+    }
+
+    const madeProgress =
+      Math.hypot(enemy.x - startX, enemy.y - startY) > 0.001;
+    if (!madeProgress) {
+      enemy.blockedTime += delta;
+    } else {
+      enemy.blockedTime = 0;
+      enemy.blockedTargetX = null;
+      enemy.blockedTargetY = null;
+      enemy.repathCooldown = 0;
+    }
+
+    if (enemy.blockedTime >= 0.45) {
+      enemy.blockedTime = 0;
+      enemy.attackWindupTime = 0;
+      enemy.repathCooldown = 0.8;
+      enemy.blockedTargetX = player.x;
+      enemy.blockedTargetY = player.y;
+      enemy.behavior = "patrol";
+      enemy.direction *= -1;
+      enemy.movementMode = "walk";
     }
   }
 
@@ -325,7 +549,7 @@ export function createEnemySystem({
     }
   }
 
-  function hitByPlayer(enemy, player) {
+  function hitByPlayer(enemy, player, surfaces) {
     if (
       player.attackTime <= 0 ||
       player.attackId === enemy.lastPlayerAttackId
@@ -343,7 +567,10 @@ export function createEnemySystem({
       height: player.height - 16,
     };
 
-    if (!overlaps(hitbox, enemy)) {
+    if (
+      !overlaps(hitbox, enemy) ||
+      !hasLineOfSight(player, enemy, surfaces)
+    ) {
       return;
     }
 
@@ -359,12 +586,22 @@ export function createEnemySystem({
     }
   }
 
-  function update(deltaSeconds, player = null) {
+  function update(deltaSeconds, player = null, environment = {}) {
     const delta = Math.min(Math.max(deltaSeconds, 0), 1 / 20);
+    if (!environment || typeof environment !== "object" || Array.isArray(environment)) {
+      throw new TypeError("Enemy environment must be an object.");
+    }
+    const dynamicSurfaces = environment.solidSurfaces ?? [];
+    const hazards = environment.hazards ?? [];
+    if (!Array.isArray(dynamicSurfaces) || !Array.isArray(hazards)) {
+      throw new TypeError("Enemy environment surfaces and hazards must be arrays");
+    }
+    const surfaces = [...solidSurfaces, ...dynamicSurfaces];
 
     for (let index = enemies.length - 1; index >= 0; index -= 1) {
       const enemy = enemies[index];
       enemy.animationTime += delta;
+      enemy.repathCooldown = Math.max(0, enemy.repathCooldown - delta);
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - delta);
       enemy.attackAnimationTime = Math.max(
         0,
@@ -381,8 +618,10 @@ export function createEnemySystem({
         continue;
       }
 
+      carryOnMovingPlatform(enemy, dynamicSurfaces, surfaces);
+
       if (player) {
-        hitByPlayer(enemy, player);
+        hitByPlayer(enemy, player, surfaces);
       }
 
       if (enemy.behavior === "dead") {
@@ -390,14 +629,30 @@ export function createEnemySystem({
       }
 
       if (player) {
+        if (
+          enemy.blockedTargetX !== null &&
+          Math.hypot(
+            player.x - enemy.blockedTargetX,
+            player.y - enemy.blockedTargetY,
+          ) > 24
+        ) {
+          enemy.blockedTargetX = null;
+          enemy.blockedTargetY = null;
+          enemy.repathCooldown = 0;
+        }
         const distance = getDistanceToPlayer(enemy, player);
-        const hasDetectedPlayer = distance <= enemy.detectionRange;
+        const canSeePlayer = hasLineOfSight(enemy, player, surfaces);
+        const hasDetectedPlayer =
+          distance <= enemy.detectionRange &&
+          canSeePlayer &&
+          enemy.repathCooldown === 0;
         const stillTrackingPlayer =
           enemy.behavior === "chase" &&
-          distance <= enemy.detectionRange * 1.35;
+          distance <= enemy.detectionRange * 1.35 &&
+          enemy.blockedTime < 0.45;
 
         if (hasDetectedPlayer || stillTrackingPlayer) {
-          if (distance <= enemy.attackRange) {
+          if (distance <= enemy.attackRange && canSeePlayer) {
             if (enemy.behavior === "windup") {
               if (enemy.attackWindupTime === 0) {
                 attackPlayer(enemy, player);
@@ -408,27 +663,34 @@ export function createEnemySystem({
               enemy.behavior = "attack";
               enemy.movementMode = "idle";
             } else {
+              enemy.attackWindupTime = 0;
               enemy.behavior = "idle";
               enemy.movementMode = "idle";
             }
           } else {
             enemy.attackWindupTime = 0;
             enemy.behavior = "chase";
-            chase(enemy, player, delta);
+            chase(enemy, player, delta, surfaces, hazards);
           }
         } else {
           enemy.attackWindupTime = 0;
+          enemy.blockedTime = 0;
+          if (enemy.repathCooldown === 0) {
+            enemy.blockedTargetX = null;
+            enemy.blockedTargetY = null;
+          }
           enemy.behavior = "patrol";
-          patrol(enemy, delta);
+          patrol(enemy, delta, surfaces, hazards);
         }
       } else {
         enemy.attackWindupTime = 0;
+        enemy.blockedTime = 0;
         enemy.behavior = "patrol";
-        patrol(enemy, delta);
+        patrol(enemy, delta, surfaces, hazards);
       }
 
       if (player) {
-        hitByPlayer(enemy, player);
+        hitByPlayer(enemy, player, surfaces);
       }
     }
   }

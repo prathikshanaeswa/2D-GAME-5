@@ -493,7 +493,13 @@ export function initializeGame({ canvas, screenContainer }) {
 
       if (gameState.get() === GAME_STATES.PLAYING) {
         if (boss.state?.phase !== "defeated") {
-          enemies.update(deltaSeconds, player.state);
+          enemies.update(deltaSeconds, player.state, {
+            solidSurfaces: [
+              ...movingPlatforms.surfaces,
+              ...interactiveEnvironment.solidSurfaces,
+            ],
+            hazards: hazards.state,
+          });
         }
 
         const bossDefeatAnimationComplete =
