@@ -21,8 +21,60 @@ import { createMovingPlatformSystem } from "../entities/movingPlatforms.js";
 import { createInteractiveEnvironment } from "../entities/interactiveEnvironment.js";
 
 export function initializeGame({ canvas, screenContainer }) {
+  const noticeHost = screenContainer.parentElement || document.body;
+  const persistenceNotice = document.createElement("div");
+  persistenceNotice.className = "persistence-notice";
+  persistenceNotice.setAttribute("role", "status");
+  persistenceNotice.setAttribute("aria-live", "polite");
+  persistenceNotice.setAttribute("aria-atomic", "true");
+  persistenceNotice.hidden = true;
+  noticeHost.append(persistenceNotice);
+
+  const persistenceNoticeQueue = [];
+  let activePersistenceNotice = null;
+  let persistenceNoticeTimer = null;
+  function showNextPersistenceNotice() {
+    const notice = persistenceNoticeQueue.shift();
+    if (!notice) {
+      return;
+    }
+
+    activePersistenceNotice = notice;
+    persistenceNotice.className =
+      `persistence-notice persistence-notice--${notice.type}`;
+    persistenceNotice.textContent = notice.message;
+    persistenceNotice.hidden = false;
+    persistenceNoticeTimer = window.setTimeout(() => {
+      persistenceNotice.hidden = true;
+      persistenceNotice.textContent = "";
+      activePersistenceNotice = null;
+      persistenceNoticeTimer = null;
+      showNextPersistenceNotice();
+    }, notice.type === "success" ? 2400 : 7000);
+  }
+  function showPersistenceNotice(notice) {
+    const normalizedNotice = {
+      type: notice.type === "success" ? "success" : "warning",
+      message: notice.message,
+    };
+    if (
+      activePersistenceNotice?.message === normalizedNotice.message ||
+      persistenceNoticeQueue.some(
+        (queuedNotice) => queuedNotice.message === normalizedNotice.message,
+      )
+    ) {
+      return;
+    }
+    persistenceNoticeQueue.push(normalizedNotice);
+    if (!activePersistenceNotice) {
+      showNextPersistenceNotice();
+    }
+  }
+
   const gameState = createGameState();
-  const audioManager = createAudioManager();
+  const audioManager = createAudioManager(undefined, {
+    onNotice: showPersistenceNotice,
+  });
   let previousHealth = 3;
   const player = createPlayer({
     onJump: () => audioManager.playEffect("jump"),
@@ -36,7 +88,9 @@ export function initializeGame({ canvas, screenContainer }) {
   });
   const camera = createCamera();
   const scoreManager = createScoreManager();
-  const progressManager = createProgressManager();
+  const progressManager = createProgressManager(undefined, {
+    onNotice: showPersistenceNotice,
+  });
   const rewardManager = createRewardManager(progressManager, scoreManager);
   const collectibles = createCollectibleSystem(scoreManager, (type) => {
     audioManager.playEffect(type === "bonus" ? "bonus" : type === "gem" ? "gem" : "coin");
@@ -154,10 +208,15 @@ export function initializeGame({ canvas, screenContainer }) {
       return;
     }
 
-    const nextLevelId = progressManager.state.highestUnlockedLevel;
+    const savedProgress = progressManager.state;
+    const nextLevelId = savedProgress.highestUnlockedLevel;
     levelManager.loadLevel(nextLevelId - 1);
-    scoreManager.reset();
-    levelStartScore = { score: 0, coins: 0, gems: 0 };
+    scoreManager.restore({
+      score: savedProgress.campaignScore,
+      coins: savedProgress.campaignCoins,
+      gems: savedProgress.campaignGems,
+    });
+    levelStartScore = scoreManager.state;
     configureCurrentLevel();
     gameState.transition(GAME_STATES.PLAYING);
   }
@@ -189,7 +248,18 @@ export function initializeGame({ canvas, screenContainer }) {
 
   function completeCurrentLevel() {
     const level = levelManager.currentLevel;
-    if (!progressManager.completeLevel(level.id, scoreManager.state.score)) {
+    const savedProgress = progressManager.state;
+    const isCampaignAdvance =
+      !savedProgress.campaignCompleted &&
+      level.id === savedProgress.highestUnlockedLevel;
+    const score = scoreManager.state;
+    if (
+      !progressManager.completeLevel(
+        level.id,
+        score.score,
+        isCampaignAdvance ? score : null,
+      )
+    ) {
       throw new Error(`Level ${level.id} cannot be completed before it is unlocked.`);
     }
   }
@@ -566,6 +636,10 @@ export function initializeGame({ canvas, screenContainer }) {
       window.removeEventListener("keyup", player.handleKeyUp);
       window.removeEventListener("blur", player.clearKeys);
       audioManager.cleanup();
+      if (persistenceNoticeTimer !== null) {
+        window.clearTimeout(persistenceNoticeTimer);
+      }
+      persistenceNotice.remove();
       unsubscribe();
       canvasRenderer.destroy();
     },

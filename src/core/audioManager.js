@@ -13,40 +13,91 @@ function clampVolume(value, fallback) {
     : fallback;
 }
 
-export function createAudioManager(storage = window.localStorage) {
+export function createAudioManager(storage, { onNotice = () => {} } = {}) {
   let preferences = { ...DEFAULTS };
   let context = null;
   let musicTimer = null;
   let musicStep = 0;
   let initialized = false;
 
-  function loadPreferences() {
+  function notify(message) {
+    onNotice({ type: "warning", message });
+  }
+
+  if (storage === undefined) {
     try {
-      const saved = JSON.parse(storage.getItem(AUDIO_STORAGE_KEY));
-      if (!saved || saved.version !== 1) {
-        return;
-      }
-      preferences = {
-        masterVolume: clampVolume(saved.masterVolume, DEFAULTS.masterVolume),
-        musicVolume: clampVolume(saved.musicVolume, DEFAULTS.musicVolume),
-        effectsVolume: clampVolume(saved.effectsVolume, DEFAULTS.effectsVolume),
-        muted: typeof saved.muted === "boolean"
-          ? saved.muted
-          : DEFAULTS.muted,
-      };
-    } catch {
-      preferences = { ...DEFAULTS };
+      storage = window.localStorage;
+    } catch (error) {
+      storage = null;
+      console.warn("Audio settings storage is unavailable.", error);
+      notify("Audio settings could not be accessed. Defaults are in use.");
     }
   }
 
+  function loadPreferences() {
+    if (!storage) {
+      return;
+    }
+
+    let serialized;
+    try {
+      serialized = storage.getItem(AUDIO_STORAGE_KEY);
+    } catch (error) {
+      console.warn("Audio settings could not be read.", error);
+      notify("Audio settings could not be loaded. Defaults are in use.");
+      return;
+    }
+
+    if (serialized === null || serialized === undefined) {
+      return;
+    }
+
+    let saved;
+    try {
+      saved = JSON.parse(serialized);
+    } catch (error) {
+      console.warn("Saved audio settings are not valid JSON.", error);
+      notify("Audio settings could not be loaded. Defaults are in use.");
+      return;
+    }
+
+    if (
+      !saved ||
+      typeof saved !== "object" ||
+      Array.isArray(saved) ||
+      saved.version !== 1
+    ) {
+      console.warn("Saved audio settings have an unsupported format.");
+      notify("Audio settings could not be loaded. Defaults are in use.");
+      return;
+    }
+
+    preferences = {
+      masterVolume: clampVolume(saved.masterVolume, DEFAULTS.masterVolume),
+      musicVolume: clampVolume(saved.musicVolume, DEFAULTS.musicVolume),
+      effectsVolume: clampVolume(saved.effectsVolume, DEFAULTS.effectsVolume),
+      muted: typeof saved.muted === "boolean"
+        ? saved.muted
+        : DEFAULTS.muted,
+    };
+  }
+
   function savePreferences() {
+    if (!storage) {
+      notify("Audio settings could not be saved.");
+      return false;
+    }
+
     try {
       storage.setItem(AUDIO_STORAGE_KEY, JSON.stringify({
         version: 1,
         ...preferences,
       }));
-    } catch {
-      // Audio preferences are optional when storage is unavailable.
+      return true;
+    } catch (error) {
+      console.warn("Audio settings could not be saved.", error);
+      notify("Audio settings could not be saved.");
+      return false;
     }
   }
 
@@ -248,7 +299,7 @@ export function createAudioManager(storage = window.localStorage) {
         ? nextPreferences.muted
         : preferences.muted,
     };
-    savePreferences();
+    return savePreferences();
   }
 
   function cleanup() {

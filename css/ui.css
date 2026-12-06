@@ -13,6 +13,39 @@
   box-shadow: 0 12px 32px rgb(0 0 0 / 20%);
 }
 
+.persistence-notice {
+  position: absolute;
+  z-index: 4;
+  top: 108px;
+  left: 50%;
+  max-width: calc(100% - 32px);
+  padding: 9px 15px;
+  border: 1px solid rgb(230 173 77 / 74%);
+  color: var(--color-ink);
+  background: rgb(23 25 21 / 94%);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 36%);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.persistence-notice[hidden] {
+  display: none;
+}
+
+.persistence-notice--warning {
+  border-color: #b66b57;
+  color: #f0c4ae;
+}
+
+.persistence-notice--success {
+  color: #e6d59e;
+}
+
 .screen-copy {
   min-width: 0;
 }

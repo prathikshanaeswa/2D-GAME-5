@@ -1,5 +1,6 @@
 const STORAGE_KEY = "silo-heliostat.progress.v1";
-const CURRENT_VERSION = 2;
+const INVALID_BACKUP_KEY = `${STORAGE_KEY}.invalid-backup`;
+const CURRENT_VERSION = 3;
 
 function createDefaultProgress() {
   return {
@@ -9,16 +10,22 @@ function createDefaultProgress() {
     campaignCompleted: false,
     bestScores: {},
     earnedRewards: {},
+    campaignScore: 0,
+    campaignCoins: 0,
+    campaignGems: 0,
   };
 }
 
-function normalizeProgress(value) {
-  if (!value || typeof value !== "object") {
-    return null;
-  }
+function isNonNegativeSafeInteger(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
 
+function normalizeProgress(value) {
   if (
-    (value.version !== 1 && value.version !== CURRENT_VERSION) ||
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![1, 2, CURRENT_VERSION].includes(value.version) ||
     !Number.isInteger(value.highestUnlockedLevel) ||
     value.highestUnlockedLevel < 1 ||
     value.highestUnlockedLevel > 10 ||
@@ -39,12 +46,28 @@ function normalizeProgress(value) {
     return null;
   }
 
+  const completedLevelIds = [...new Set(value.completedLevelIds)];
+  const completedLevels = new Set(completedLevelIds);
+  if (
+    completedLevelIds.some(
+      (id) => id >= value.highestUnlockedLevel && id !== 10,
+    ) ||
+    Array.from(
+      { length: value.highestUnlockedLevel - 1 },
+      (_, index) => index + 1,
+    ).some((id) => !completedLevels.has(id)) ||
+    value.campaignCompleted !== completedLevels.has(10) ||
+    (value.campaignCompleted && value.highestUnlockedLevel !== 10)
+  ) {
+    return null;
+  }
+
   const bestScores = {};
   for (const [levelId, score] of Object.entries(value.bestScores)) {
     if (
       !/^(?:[1-9]|10)$/.test(levelId) ||
-      !Number.isFinite(score) ||
-      score < 0
+      !completedLevels.has(Number(levelId)) ||
+      !isNonNegativeSafeInteger(score)
     ) {
       return null;
     }
@@ -63,8 +86,7 @@ function normalizeProgress(value) {
   for (const [rewardId, points] of Object.entries(earnedRewards)) {
     if (
       !/^[a-z0-9][a-z0-9-]*$/.test(rewardId) ||
-      !Number.isSafeInteger(points) ||
-      points < 0
+      !isNonNegativeSafeInteger(points)
     ) {
       return null;
     }
@@ -78,38 +100,139 @@ function normalizeProgress(value) {
     return null;
   }
 
+  const campaignScore = value.version === CURRENT_VERSION
+    ? value.campaignScore
+    : 0;
+  const campaignCoins = value.version === CURRENT_VERSION
+    ? value.campaignCoins
+    : 0;
+  const campaignGems = value.version === CURRENT_VERSION
+    ? value.campaignGems
+    : 0;
+  if (
+    !isNonNegativeSafeInteger(campaignScore) ||
+    !isNonNegativeSafeInteger(campaignCoins) ||
+    !isNonNegativeSafeInteger(campaignGems)
+  ) {
+    return null;
+  }
+
   return {
     version: CURRENT_VERSION,
     highestUnlockedLevel: value.highestUnlockedLevel,
-    completedLevelIds: [...new Set(value.completedLevelIds)],
+    completedLevelIds,
     campaignCompleted: value.campaignCompleted,
     bestScores,
     earnedRewards: { ...earnedRewards },
+    campaignScore,
+    campaignCoins,
+    campaignGems,
   };
 }
 
-export function createProgressManager(storage) {
+export function createProgressManager(storage, { onNotice = () => {} } = {}) {
+  let progress = createDefaultProgress();
+  let storageWritesBlocked = false;
+
+  function notify(type, message) {
+    onNotice({ type, message });
+  }
+
   if (storage === undefined) {
     try {
       storage = window.localStorage;
     } catch (error) {
+      storage = null;
+      storageWritesBlocked = true;
       console.warn("Progress storage is unavailable.", error);
+      notify(
+        "warning",
+        "Saved progress could not be accessed. Progress may not persist.",
+      );
     }
   }
 
-  let progress = createDefaultProgress();
+  function preserveRejectedSave(rawSave) {
+    if (!storage) {
+      storageWritesBlocked = true;
+      notify(
+        "warning",
+        "Saved progress could not be loaded. Fresh progress is in use, but storage is unavailable.",
+      );
+      return;
+    }
+
+    try {
+      const backup = storage.getItem(INVALID_BACKUP_KEY);
+      if (backup === null) {
+        storage.setItem(INVALID_BACKUP_KEY, rawSave);
+        if (storage.getItem(INVALID_BACKUP_KEY) !== rawSave) {
+          throw new Error("The saved-progress backup could not be verified.");
+        }
+      } else if (backup !== rawSave) {
+        storageWritesBlocked = true;
+        notify(
+          "warning",
+          "Saved progress could not be loaded. Existing data was preserved and will not be overwritten.",
+        );
+        return;
+      }
+
+      notify(
+        "warning",
+        "Saved progress could not be loaded. A backup was preserved; a fresh campaign is in use.",
+      );
+    } catch (error) {
+      storageWritesBlocked = true;
+      console.warn(
+        "Invalid saved progress could not be backed up; the original save will be preserved.",
+        error,
+      );
+      notify(
+        "warning",
+        "Saved progress could not be loaded. The original data was preserved and will not be overwritten.",
+      );
+    }
+  }
+
+  function save(reason = "progress") {
+    if (!storage || storageWritesBlocked) {
+      notify(
+        "warning",
+        "Progress could not be saved. Existing saved data was preserved.",
+      );
+      return false;
+    }
+
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(progress));
+      if (reason !== "migration") {
+        notify("success", "Progress Saved");
+      }
+      return true;
+    } catch (error) {
+      console.warn("Progress could not be saved because storage is unavailable.", error);
+      notify("warning", "Progress could not be saved.");
+      return false;
+    }
+  }
 
   function load() {
     let saved;
     try {
       saved = storage?.getItem(STORAGE_KEY);
     } catch (error) {
+      storageWritesBlocked = true;
       console.warn("Saved progress could not be read.", error);
-      return progress;
+      notify(
+        "warning",
+        "Saved progress could not be read. Fresh progress is in use.",
+      );
+      return;
     }
 
-    if (!saved) {
-      return progress;
+    if (saved === null || saved === undefined) {
+      return;
     }
 
     let parsed;
@@ -117,33 +240,20 @@ export function createProgressManager(storage) {
       parsed = JSON.parse(saved);
     } catch (error) {
       console.warn("Saved progress is not valid JSON.", error);
-      return progress;
+      preserveRejectedSave(saved);
+      return;
     }
 
     const normalized = normalizeProgress(parsed);
     if (!normalized) {
       console.warn("Saved progress has an unsupported or invalid format.");
-      return progress;
+      preserveRejectedSave(saved);
+      return;
     }
 
     progress = normalized;
     if (parsed.version !== CURRENT_VERSION) {
-      save();
-    }
-    return progress;
-  }
-
-  function save() {
-    if (!storage) {
-      return false;
-    }
-
-    try {
-      storage.setItem(STORAGE_KEY, JSON.stringify(progress));
-      return true;
-    } catch (error) {
-      console.warn("Progress could not be saved because storage is unavailable.", error);
-      return false;
+      save("migration");
     }
   }
 
@@ -155,8 +265,11 @@ export function createProgressManager(storage) {
 
     try {
       storage.removeItem(STORAGE_KEY);
+      storage.removeItem(INVALID_BACKUP_KEY);
+      storageWritesBlocked = false;
     } catch (error) {
       console.warn("Saved progress could not be removed.", error);
+      notify("warning", "Saved progress could not be reset.");
     }
   }
 
@@ -166,6 +279,10 @@ export function createProgressManager(storage) {
     get state() {
       return {
         ...progress,
+        highestCompletedLevel: progress.completedLevelIds.reduce(
+          (highest, levelId) => Math.max(highest, levelId),
+          0,
+        ),
         completedLevelIds: [...progress.completedLevelIds],
         bestScores: { ...progress.bestScores },
         earnedRewards: { ...progress.earnedRewards },
@@ -181,6 +298,7 @@ export function createProgressManager(storage) {
         progress.highestUnlockedLevel > 1 ||
         progress.completedLevelIds.length > 0 ||
         progress.campaignCompleted ||
+        progress.campaignScore > 0 ||
         Object.keys(progress.earnedRewards).length > 0
       );
     },
@@ -197,12 +315,20 @@ export function createProgressManager(storage) {
       return progress.completedLevelIds.includes(levelId);
     },
 
-    completeLevel(levelId, score) {
+    completeLevel(levelId, score, campaignSnapshot = null) {
       if (
         !Number.isInteger(levelId) ||
         levelId < 1 ||
         levelId > 10 ||
-        levelId > progress.highestUnlockedLevel
+        levelId > progress.highestUnlockedLevel ||
+        !isNonNegativeSafeInteger(score) ||
+        (campaignSnapshot !== null &&
+          (!campaignSnapshot ||
+            typeof campaignSnapshot !== "object" ||
+            Array.isArray(campaignSnapshot) ||
+            !isNonNegativeSafeInteger(campaignSnapshot.score) ||
+            !isNonNegativeSafeInteger(campaignSnapshot.coins) ||
+            !isNonNegativeSafeInteger(campaignSnapshot.gems)))
       ) {
         return false;
       }
@@ -216,9 +342,13 @@ export function createProgressManager(storage) {
         Math.min(10, levelId + 1),
       );
 
-      const previousBest = Number(progress.bestScores[levelId]) || 0;
-      if (Number.isFinite(score) && score > previousBest) {
-        progress.bestScores[levelId] = score;
+      const previousBest = progress.bestScores[levelId] ?? 0;
+      progress.bestScores[levelId] = Math.max(previousBest, score);
+
+      if (campaignSnapshot) {
+        progress.campaignScore = campaignSnapshot.score;
+        progress.campaignCoins = campaignSnapshot.coins;
+        progress.campaignGems = campaignSnapshot.gems;
       }
 
       if (levelId === 10) {
