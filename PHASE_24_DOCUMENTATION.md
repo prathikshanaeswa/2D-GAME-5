@@ -118,4 +118,6 @@ Temporary progress fixtures were restored after testing.
   `641fa3c138f5ce9287de552b402aa2b14c3cfd8a` (`twenty thirdd`).
 - UI/responsive/interaction fixes: `44afb5fc8bd617b6152529c060f4573d1639f941`
   (`feat: polish menus hud and game settings interface`).
-- Documentation commit hash: to be recorded in the follow-up metadata commit.
+- Documentation commit hash:
+  `0c094de4e131aa548a71008e93e3c72a4ea02202` (recorded by the follow-up
+  metadata commit).
