@@ -128,3 +128,6 @@ through.
 
 - Feature: `472d770df7a13d1c1e9a4e11c358fe2685e15b1a`
   (`feat: polish player movement jumping and combat`)
+- Documentation: `49c6a8a3631b0c1a28c1fc5166517d748cb5a6c2`
+  (`docs: add phase 20 implementation and testing documentation`), recorded
+  by the follow-up documentation hash-recording commit.
