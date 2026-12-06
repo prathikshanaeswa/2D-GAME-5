@@ -66,4 +66,4 @@ No full campaign playthrough was performed. The repository has no package manife
 ## Git commits
 
 - Feature implementation: `8584f0759548e79d40d65106062f7c79bd81f3f6`
-- Documentation commit: recorded by the follow-up documentation hash-recording commit.
+- Documentation commit: `c5d48a78a0b6169be20f70070409780a2ac73ad0`
