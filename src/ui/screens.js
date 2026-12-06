@@ -486,8 +486,9 @@ export function createScreens(container, {
       let screen;
       container.classList.toggle(
         "screen-ui--overlay",
-        state === GAME_STATES.BOSS_INTRO || state === GAME_STATES.PAUSED,
+        state === GAME_STATES.BOSS_INTRO,
       );
+      container.classList.toggle("screen-ui--paused", state === GAME_STATES.PAUSED);
       if (state === GAME_STATES.BOSS_INTRO) {
         const boss = getBoss();
         if (!boss) {

@@ -1,4 +1,4 @@
-import { GAME_STATES, LOGICAL_WIDTH } from "../config.js";
+import { GAME_STATES, LOGICAL_HEIGHT, LOGICAL_WIDTH } from "../config.js";
 import { createGameState } from "./gameState.js";
 import { initializeCanvas } from "../rendering/canvas.js";
 import {
@@ -673,7 +673,14 @@ export function initializeGame({ canvas, screenContainer }) {
   screens.render(gameState.get());
 
   function initializeAudio() {
-    audioManager.initialize();
+    window.removeEventListener("pointerdown", initializeAudio);
+    window.removeEventListener("keydown", initializeAudio);
+    if (
+      gameState.get() === GAME_STATES.PLAYING ||
+      gameState.get() === GAME_STATES.BOSS_INTRO
+    ) {
+      audioManager.initialize();
+    }
   }
   function handlePauseKeyDown(event) {
     const state = gameState.get();
@@ -729,8 +736,8 @@ export function initializeGame({ canvas, screenContainer }) {
   window.addEventListener("keydown", handleInteractionKeyDown);
   window.addEventListener("keyup", player.handleKeyUp);
   window.addEventListener("blur", player.clearKeys);
-  window.addEventListener("pointerdown", initializeAudio, { once: true });
-  window.addEventListener("keydown", initializeAudio, { once: true });
+  window.addEventListener("pointerdown", initializeAudio);
+  window.addEventListener("keydown", initializeAudio);
   window.addEventListener("click", handleButtonClick, true);
 
   let previousTimestamp = null;

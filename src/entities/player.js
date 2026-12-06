@@ -179,6 +179,14 @@ export function createPlayer({
   }
 
   function onKeyDown(event) {
+    if (
+      event.target?.closest?.(
+        "button, input, select, textarea, a, [contenteditable='true']",
+      )
+    ) {
+      return;
+    }
+
     const controls = [
       "KeyA",
       "KeyD",

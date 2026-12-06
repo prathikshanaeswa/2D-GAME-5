@@ -402,6 +402,15 @@ kbd {
     flex-direction: column;
   }
 
+  .screen-card:not(.pause-card) .screen-action > .button {
+    flex: 0 1 auto;
+    width: 100%;
+  }
+
+  .screen-card:not(.pause-card) .action-note {
+    flex-basis: auto;
+  }
+
   .control-strip {
     gap: 8px 12px;
   }
