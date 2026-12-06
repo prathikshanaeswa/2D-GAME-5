@@ -119,7 +119,6 @@ export function initializeGame({ canvas, screenContainer }) {
       return;
     }
 
-    audioManager.playEffect("enemyCollision");
     if (player.state.health === 0) {
       player.clearKeys();
       gameState.transition(GAME_STATES.GAME_OVER);
@@ -311,6 +310,7 @@ export function initializeGame({ canvas, screenContainer }) {
     }
     configureCurrentLevel({ resetProgress: true, checkpoint });
     player.respawnAtCheckpoint();
+    audioManager.playEffect("respawn");
     gameState.transition(GAME_STATES.PLAYING);
   }
 
@@ -622,31 +622,58 @@ export function initializeGame({ canvas, screenContainer }) {
     hasSavedProgress: () => progressManager.hasSavedProgress(),
     hasCheckpoint: () => Boolean(interactiveEnvironment.state.checkpoint),
   });
-  const unsubscribe = gameState.subscribe((state, previousState) => {
+  function getMusicTrackForState(state) {
+    if (state === GAME_STATES.PLAYING) {
+      const currentBoss = boss.state;
+      return currentBoss &&
+        currentBoss.phase !== "dormant" &&
+        currentBoss.phase !== "defeated"
+        ? "boss"
+        : "gameplay";
+    }
+    if (state === GAME_STATES.BOSS_INTRO) {
+      return "boss";
+    }
+    if (state === GAME_STATES.BOSS_REWARD || state === GAME_STATES.VICTORY) {
+      return "victory";
+    }
+    if (
+      state === GAME_STATES.TITLE ||
+      state === GAME_STATES.LEVEL_SELECT ||
+      state === GAME_STATES.ABOUT ||
+      state === GAME_STATES.LEVEL_COMPLETE ||
+      (state === GAME_STATES.AUDIO_SETTINGS &&
+        settingsReturnState !== GAME_STATES.PAUSED)
+    ) {
+      return "menu";
+    }
+    return null;
+  }
+
+  function synchronizeAudio(state, previousState) {
     if (state === GAME_STATES.GAME_OVER) {
-      audioManager.stopMusic();
       audioManager.playEffect("gameOver");
     } else if (
       state === GAME_STATES.BOSS_INTRO &&
       previousState !== GAME_STATES.PAUSED
     ) {
       audioManager.playEffect("bossIntro");
-    } else if (state === GAME_STATES.BOSS_REWARD) {
-      audioManager.stopMusic();
     } else if (state === GAME_STATES.LEVEL_COMPLETE) {
       audioManager.playEffect("levelComplete");
     } else if (state === GAME_STATES.VICTORY) {
-      audioManager.stopMusic();
-      audioManager.playEffect("levelComplete");
-    } else if (
-      state === GAME_STATES.PLAYING ||
-      (state === GAME_STATES.BOSS_INTRO &&
-        previousState === GAME_STATES.PAUSED)
-    ) {
-      audioManager.startMusic();
-    } else if (state === GAME_STATES.PAUSED) {
+      audioManager.playEffect("campaignComplete");
+    }
+
+    const track = getMusicTrackForState(state);
+    if (track) {
+      audioManager.startMusic(track);
+    } else {
       audioManager.stopMusic();
     }
+  }
+
+  const unsubscribe = gameState.subscribe((state, previousState) => {
+    synchronizeAudio(state, previousState);
     if (state === GAME_STATES.TITLE) {
       abilityManager.clear();
       player.reset();
@@ -675,11 +702,9 @@ export function initializeGame({ canvas, screenContainer }) {
   function initializeAudio() {
     window.removeEventListener("pointerdown", initializeAudio);
     window.removeEventListener("keydown", initializeAudio);
-    if (
-      gameState.get() === GAME_STATES.PLAYING ||
-      gameState.get() === GAME_STATES.BOSS_INTRO
-    ) {
-      audioManager.initialize();
+    const track = getMusicTrackForState(gameState.get());
+    if (track) {
+      audioManager.initialize(track);
     }
   }
   function handlePauseKeyDown(event) {
