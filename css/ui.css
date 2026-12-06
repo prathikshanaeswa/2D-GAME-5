@@ -105,6 +105,24 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pause-card {
+  width: min(86%, 680px);
+  border-color: rgb(230 173 77 / 74%);
+  background: rgb(23 25 21 / 95%);
+  pointer-events: auto;
+  text-align: center;
+}
+
+.pause-card .screen-action {
+  align-items: stretch;
+}
+
+.pause-card .screen-description {
+  margin-right: auto;
+  margin-left: auto;
 }
 
 .button {
@@ -124,12 +142,18 @@
     transform 140ms ease;
 }
 
-.button:hover {
+.button:not(:disabled):hover {
   transform: translateY(-1px);
 }
 
-.button:active {
+.button:not(:disabled):active {
   transform: translateY(0);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+  filter: grayscale(0.55);
 }
 
 .button--primary {
@@ -338,7 +362,15 @@ kbd {
 
   .screen-action {
     flex-direction: row;
-    justify-content: space-between;
+    justify-content: flex-start;
+  }
+
+  .screen-card:not(.pause-card) .screen-action > .button {
+    flex: 1 1 145px;
+  }
+
+  .screen-card:not(.pause-card) .action-note {
+    flex-basis: 100%;
   }
 
   .screen-description {
@@ -353,6 +385,14 @@ kbd {
     grid-template-columns: 1fr;
     gap: 19px;
     padding: 21px;
+  }
+
+  .audio-control {
+    grid-template-columns: minmax(0, 1fr) 48px;
+  }
+
+  .audio-control input[type="range"] {
+    grid-column: 1 / -1;
   }
 }
 

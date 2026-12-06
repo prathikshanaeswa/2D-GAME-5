@@ -52,6 +52,16 @@ export function createCollectibleSystem(
     effects.length = 0;
   }
 
+  function getProgress() {
+    let collected = 0;
+    for (const item of collectibles) {
+      if (item.collected) {
+        collected += 1;
+      }
+    }
+    return { collected, total: collectibles.length };
+  }
+
   function update(deltaSeconds, player, elapsedSeconds) {
     for (const item of collectibles) {
       if (item.collected || !overlapsPlayer(player, item)) {
@@ -175,6 +185,7 @@ export function createCollectibleSystem(
   return {
     reset,
     configureLevel,
+    getProgress,
     update,
     draw,
   };

@@ -31,7 +31,8 @@ function createControlItem(label, keys) {
 function createAudioSettingsScreen({
   preferences,
   onSetAudioPreferences,
-  onReturnToTitle,
+  onReturn,
+  returnLabel,
 }) {
   const section = createElement("div", "audio-settings-card");
   section.setAttribute("aria-labelledby", "screen-title");
@@ -83,11 +84,13 @@ function createAudioSettingsScreen({
       const muted = !preferences.muted;
       preferences.muted = muted;
       muteButton.textContent = muted ? "Unmute" : "Mute";
+      muteButton.setAttribute("aria-pressed", String(muted));
       onSetAudioPreferences({ ...preferences, muted });
     },
   );
+  muteButton.setAttribute("aria-pressed", String(preferences.muted));
   action.append(muteButton);
-  action.append(createButton("Back", "button--secondary", onReturnToTitle));
+  action.append(createButton(returnLabel, "button--secondary", onReturn));
 
   section.append(copy, action);
   return section;
@@ -153,8 +156,10 @@ function createTitleScreen({
   onContinue,
   onOpenLevelSelect,
   onOpenAudioSettings,
+  onOpenAbout,
   onResetProgress,
   hasSavedProgress,
+  progress,
 }) {
   const section = createElement("div", "screen-card");
   section.setAttribute("aria-labelledby", "screen-title");
@@ -186,13 +191,98 @@ function createTitleScreen({
 
   const action = createElement("div", "screen-action");
   action.append(createButton("Start game", "button--primary", onStart));
-  if (hasSavedProgress()) {
-    action.append(createButton("Continue", "button--secondary", onContinue));
+  const savedProgressAvailable = hasSavedProgress();
+  if (savedProgressAvailable) {
+    action.append(
+      createButton(
+        progress.campaignCompleted ? "View completion" : "Continue",
+        "button--secondary",
+        onContinue,
+      ),
+    );
   }
   action.append(createButton("Level select", "button--secondary", onOpenLevelSelect));
   action.append(createButton("Audio settings", "button--secondary", onOpenAudioSettings));
+  action.append(createButton("About & controls", "button--secondary", onOpenAbout));
   action.append(createButton("Reset progress", "button--secondary", onResetProgress));
-  action.append(createElement("span", "action-note", "A new shift awaits"));
+  const actionNote = progress.campaignCompleted
+    ? "Campaign complete · replay any unlocked level"
+    : savedProgressAvailable
+      ? `Level ${progress.highestUnlockedLevel} unlocked · ${progress.highestCompletedLevel} completed`
+      : "A new shift awaits";
+  action.append(createElement("span", "action-note", actionNote));
+
+  section.append(copy, action);
+  return section;
+}
+
+function createAboutScreen(onReturnToTitle) {
+  const section = createElement("div", "screen-card about-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(createElement("p", "eyebrow", "About the game"));
+  const title = createElement("h1", "screen-title", "Silo-Chute Heliostat");
+  title.id = "screen-title";
+  copy.append(title);
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      "Guide sunlight through a quiet grainworks, explore ten levels, and uncover switches, elevators, power-ups, and the final guardian.",
+    ),
+  );
+  const controls = createElement("ul", "control-strip");
+  controls.append(
+    createControlItem("Move", "A / D"),
+    createControlItem("Jump", "SPACE"),
+    createControlItem("Attack", "J / X"),
+    createControlItem("Interact", "E"),
+    createControlItem("Pause", "ESC / P"),
+  );
+  copy.append(controls);
+
+  const action = createElement("div", "screen-action");
+  action.append(
+    createButton("Back to title", "button--secondary", onReturnToTitle),
+  );
+  section.append(copy, action);
+  return section;
+}
+
+function createPauseScreen({
+  onResume,
+  onRestartLevel,
+  onOpenAudioSettings,
+  onReturnToTitle,
+}) {
+  const section = createElement("div", "screen-card pause-card");
+  section.setAttribute("aria-labelledby", "screen-title");
+
+  const copy = createElement("div", "screen-copy");
+  copy.append(createElement("p", "eyebrow", "Game paused"));
+  const title = createElement("h1", "screen-title", "Take a breath");
+  title.id = "screen-title";
+  copy.append(title);
+  copy.append(
+    createElement(
+      "p",
+      "screen-description",
+      "The world and temporary effects are paused. Restarting or leaving will ask before discarding progress from this level.",
+    ),
+  );
+
+  const action = createElement("div", "screen-action");
+  action.append(createButton("Resume", "button--primary", onResume));
+  action.append(
+    createButton("Restart level", "button--secondary", onRestartLevel),
+  );
+  action.append(
+    createButton("Audio settings", "button--secondary", onOpenAudioSettings),
+  );
+  action.append(
+    createButton("Return to main menu", "button--secondary", onReturnToTitle),
+  );
 
   section.append(copy, action);
   return section;
@@ -370,8 +460,13 @@ export function createScreens(container, {
   onContinue,
   onOpenLevelSelect,
   onOpenAudioSettings,
+  onOpenAbout,
   onSelectLevel,
   onReturnToTitle,
+  onReturnFromAudioSettings,
+  getAudioSettingsReturnLabel,
+  onResume,
+  onRestartFromPause,
   onNextLevel,
   onRestartLevel,
   onBossRewardContinue,
@@ -391,7 +486,7 @@ export function createScreens(container, {
       let screen;
       container.classList.toggle(
         "screen-ui--overlay",
-        state === GAME_STATES.BOSS_INTRO,
+        state === GAME_STATES.BOSS_INTRO || state === GAME_STATES.PAUSED,
       );
       if (state === GAME_STATES.BOSS_INTRO) {
         const boss = getBoss();
@@ -409,6 +504,13 @@ export function createScreens(container, {
           summary,
           onBossRewardContinue,
         );
+      } else if (state === GAME_STATES.PAUSED) {
+        screen = createPauseScreen({
+          onResume,
+          onRestartLevel: onRestartFromPause,
+          onOpenAudioSettings,
+          onReturnToTitle,
+        });
       } else if (state === GAME_STATES.PLAYING) {
         screen = createPlaceholderScreen(onReturnToTitle, getCurrentLevel());
       } else if (state === GAME_STATES.GAME_OVER) {
@@ -436,16 +538,21 @@ export function createScreens(container, {
         screen = createAudioSettingsScreen({
           preferences: getAudioPreferences(),
           onSetAudioPreferences,
-          onReturnToTitle,
+          onReturn: onReturnFromAudioSettings,
+          returnLabel: getAudioSettingsReturnLabel(),
         });
+      } else if (state === GAME_STATES.ABOUT) {
+        screen = createAboutScreen(onReturnToTitle);
       } else {
         screen = createTitleScreen({
           onStart,
           onContinue,
           onOpenLevelSelect,
           onOpenAudioSettings,
+          onOpenAbout,
           onResetProgress,
           hasSavedProgress,
+          progress: getProgress(),
         });
       }
 

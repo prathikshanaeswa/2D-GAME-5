@@ -108,6 +108,7 @@ export function initializeGame({ canvas, screenContainer }) {
     audioManager.playEffect(type === "bonus" ? "bonus" : type === "gem" ? "gem" : "coin");
   }, () => abilityManager.getScoreMultiplier());
   let bossRewardSummary = null;
+  let checkpointNotice = null;
   function damagePlayer(sourceX) {
     if (abilityManager.blockDamage()) {
       audioManager.playEffect("shieldBlock");
@@ -145,6 +146,7 @@ export function initializeGame({ canvas, screenContainer }) {
     onElevatorActivate: () => audioManager.playEffect("elevator"),
     onCheckpoint: (checkpoint) => {
       player.setCheckpoint(checkpoint);
+      checkpointNotice = { name: checkpoint.name, remaining: 2 };
       audioManager.playEffect("checkpoint");
     },
   });
@@ -174,6 +176,8 @@ export function initializeGame({ canvas, screenContainer }) {
     },
   });
   const levelManager = createLevelManager();
+  let pausedFromState = GAME_STATES.PLAYING;
+  let settingsReturnState = GAME_STATES.TITLE;
   let levelStartScore = { score: 0, coins: 0, gems: 0 };
   let elapsedSeconds = 0;
   const collisionSurfaces = [];
@@ -210,6 +214,7 @@ export function initializeGame({ canvas, screenContainer }) {
     if (resetProgress) {
       scoreManager.restore(levelStartScore);
     }
+    checkpointNotice = null;
   }
 
   function startCampaign() {
@@ -322,6 +327,66 @@ export function initializeGame({ canvas, screenContainer }) {
     gameState.transition(GAME_STATES.VICTORY);
   }
 
+  function pauseGame() {
+    const state = gameState.get();
+    if (state !== GAME_STATES.PLAYING && state !== GAME_STATES.BOSS_INTRO) {
+      return;
+    }
+    pausedFromState = state;
+    player.clearKeys();
+    gameState.transition(GAME_STATES.PAUSED);
+  }
+
+  function resumeGame() {
+    if (gameState.get() === GAME_STATES.PAUSED) {
+      gameState.transition(pausedFromState);
+    }
+  }
+
+  function openAudioSettings() {
+    settingsReturnState = gameState.get() === GAME_STATES.PAUSED
+      ? GAME_STATES.PAUSED
+      : GAME_STATES.TITLE;
+    gameState.transition(GAME_STATES.AUDIO_SETTINGS);
+  }
+
+  function returnFromAudioSettings() {
+    gameState.transition(settingsReturnState);
+  }
+
+  function returnToTitle() {
+    const state = gameState.get();
+    if (
+      (state === GAME_STATES.PLAYING ||
+        state === GAME_STATES.BOSS_INTRO ||
+        state === GAME_STATES.PAUSED) &&
+      !window.confirm(
+        "Return to the main menu? Progress since the last completed level will be lost.",
+      )
+    ) {
+      return;
+    }
+    gameState.transition(GAME_STATES.TITLE);
+  }
+
+  function restartFromPause() {
+    if (
+      gameState.get() !== GAME_STATES.PAUSED ||
+      !window.confirm(
+        "Restart this level? Collectibles and score earned since entering this level will be lost.",
+      )
+    ) {
+      return;
+    }
+    restartCurrentLevel();
+  }
+
+  function getAudioSettingsReturnLabel() {
+    return settingsReturnState === GAME_STATES.PAUSED
+      ? "Back to pause"
+      : "Back to title";
+  }
+
   function drawGoal(context, level, cameraX) {
     if (!isVisibleInCamera(level.goal, cameraX)) {
       return;
@@ -347,8 +412,11 @@ export function initializeGame({ canvas, screenContainer }) {
     const state = gameState.get();
     const shouldDrawGameplay =
       state === GAME_STATES.PLAYING ||
+      state === GAME_STATES.PAUSED ||
       state === GAME_STATES.BOSS_INTRO ||
-      state === GAME_STATES.BOSS_REWARD;
+      state === GAME_STATES.BOSS_REWARD ||
+      (state === GAME_STATES.AUDIO_SETTINGS &&
+        settingsReturnState === GAME_STATES.PAUSED);
     if (shouldDrawGameplay) {
       context.save();
       context.translate(-camera.x, 0);
@@ -364,23 +432,53 @@ export function initializeGame({ canvas, screenContainer }) {
       context.restore();
 
       const score = scoreManager.state;
+      const currentLevel = levelManager.currentLevel;
+      const collectibleProgress = collectibles.getProgress();
+      const playerHealth = player.state;
       context.save();
       context.fillStyle = "rgb(20 24 21 / 88%)";
-      context.fillRect(18, 18, 230, 78);
+      context.fillRect(18, 18, 258, 102);
       context.strokeStyle = "rgb(230 173 77 / 70%)";
       context.lineWidth = 1;
-      context.strokeRect(18.5, 18.5, 229, 77);
+      context.strokeRect(18.5, 18.5, 257, 101);
       context.fillStyle = "#f0eadc";
-      context.font = "700 16px Segoe UI, sans-serif";
-      context.fillText(`SCORE  ${score.score}`, 32, 43);
+      context.font = "700 12px Segoe UI, sans-serif";
+      context.fillText(
+        `LEVEL  ${String(currentLevel.id).padStart(2, "0")} / ${levelManager.count}`,
+        32,
+        39,
+      );
+      context.textAlign = "right";
+      context.fillText(
+        `HEALTH  ${playerHealth.health} / ${playerHealth.maxHealth}`,
+        262,
+        39,
+      );
+      context.textAlign = "left";
+      context.fillStyle = "rgb(96 99 84 / 88%)";
+      context.fillRect(32, 48, 230, 5);
+      context.fillStyle = playerHealth.health <= 1 ? "#d88b72" : "#9eaa83";
+      context.fillRect(
+        32,
+        48,
+        230 * (playerHealth.health / playerHealth.maxHealth),
+        5,
+      );
+      context.fillStyle = "#f0eadc";
+      context.font = "700 14px Segoe UI, sans-serif";
+      context.fillText(`SCORE  ${score.score}`, 32, 73);
       context.fillStyle = "#f2c35b";
-      context.fillText(`COINS  ${score.coins}`, 32, 65);
+      context.font = "700 10px Segoe UI, sans-serif";
+      context.fillText(`COINS ${score.coins}`, 32, 99);
       context.fillStyle = "#67aebd";
-      context.fillText(`GEMS  ${score.gems}`, 142, 65);
-      context.fillStyle = "#d88b72";
-      context.fillText(`HEALTH  ${player.state.health}`, 142, 43);
+      context.fillText(`GEMS ${score.gems}`, 108, 99);
       context.fillStyle = "#e4d7bd";
-      context.fillText(`LEVEL  ${levelManager.currentLevel.id}/${levelManager.count}`, 32, 85);
+      context.textAlign = "right";
+      context.fillText(
+        `LOOT ${collectibleProgress.collected}/${collectibleProgress.total}`,
+        262,
+        99,
+      );
       context.restore();
       const abilityState = abilityManager.state;
       if (abilityState.active.length > 0) {
@@ -444,6 +542,29 @@ export function initializeGame({ canvas, screenContainer }) {
         context.fillText("SHIELD BLOCKED DAMAGE", LOGICAL_WIDTH / 2, 214);
         context.restore();
       }
+      if (checkpointNotice?.remaining > 0) {
+        context.save();
+        context.globalAlpha = Math.min(1, checkpointNotice.remaining / 0.3);
+        context.fillStyle = "rgb(20 24 21 / 92%)";
+        context.fillRect(LOGICAL_WIDTH / 2 - 150, LOGICAL_HEIGHT - 82, 300, 30);
+        context.strokeStyle = "#b9e6a3";
+        context.strokeRect(
+          LOGICAL_WIDTH / 2 - 149.5,
+          LOGICAL_HEIGHT - 81.5,
+          299,
+          29,
+        );
+        context.fillStyle = "#f0eadc";
+        context.font = "700 11px Segoe UI, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(
+          `CHECKPOINT SAVED · ${checkpointNotice.name}`,
+          LOGICAL_WIDTH / 2,
+          LOGICAL_HEIGHT - 67,
+        );
+        context.restore();
+      }
       const interactionPrompt = state === GAME_STATES.PLAYING
         ? interactiveEnvironment.getPrompt(player.state)
         : null;
@@ -480,13 +601,18 @@ export function initializeGame({ canvas, screenContainer }) {
       audioManager.playEffect("levelSelect");
       gameState.transition(GAME_STATES.LEVEL_SELECT);
     },
-    onReturnToTitle: () => gameState.transition(GAME_STATES.TITLE),
+    onOpenAbout: () => gameState.transition(GAME_STATES.ABOUT),
+    onOpenAudioSettings: openAudioSettings,
+    onReturnToTitle: returnToTitle,
+    onReturnFromAudioSettings: returnFromAudioSettings,
+    getAudioSettingsReturnLabel,
+    onResume: resumeGame,
+    onRestartFromPause: restartFromPause,
     onNextLevel: loadNextLevel,
     onRestartLevel: restartCurrentLevel,
     onBossRewardContinue: continueAfterBossReward,
     onRestartAtCheckpoint: restartFromCheckpoint,
     onResetProgress: resetProgress,
-    onOpenAudioSettings: () => gameState.transition(GAME_STATES.AUDIO_SETTINGS),
     onSetAudioPreferences: (preferences) => audioManager.setPreferences(preferences),
     getAudioPreferences: () => audioManager.state,
     getCurrentLevel: () => levelManager.currentLevel,
@@ -496,11 +622,14 @@ export function initializeGame({ canvas, screenContainer }) {
     hasSavedProgress: () => progressManager.hasSavedProgress(),
     hasCheckpoint: () => Boolean(interactiveEnvironment.state.checkpoint),
   });
-  const unsubscribe = gameState.subscribe((state) => {
+  const unsubscribe = gameState.subscribe((state, previousState) => {
     if (state === GAME_STATES.GAME_OVER) {
       audioManager.stopMusic();
       audioManager.playEffect("gameOver");
-    } else if (state === GAME_STATES.BOSS_INTRO) {
+    } else if (
+      state === GAME_STATES.BOSS_INTRO &&
+      previousState !== GAME_STATES.PAUSED
+    ) {
       audioManager.playEffect("bossIntro");
     } else if (state === GAME_STATES.BOSS_REWARD) {
       audioManager.stopMusic();
@@ -509,8 +638,14 @@ export function initializeGame({ canvas, screenContainer }) {
     } else if (state === GAME_STATES.VICTORY) {
       audioManager.stopMusic();
       audioManager.playEffect("levelComplete");
-    } else if (state === GAME_STATES.PLAYING) {
+    } else if (
+      state === GAME_STATES.PLAYING ||
+      (state === GAME_STATES.BOSS_INTRO &&
+        previousState === GAME_STATES.PAUSED)
+    ) {
       audioManager.startMusic();
+    } else if (state === GAME_STATES.PAUSED) {
+      audioManager.stopMusic();
     }
     if (state === GAME_STATES.TITLE) {
       abilityManager.clear();
@@ -522,6 +657,7 @@ export function initializeGame({ canvas, screenContainer }) {
       enemies.reset();
       hazards.reset();
       elapsedSeconds = 0;
+      checkpointNotice = null;
       levelManager.returnToTitle();
       configureCurrentLevel();
     }
@@ -539,6 +675,38 @@ export function initializeGame({ canvas, screenContainer }) {
   function initializeAudio() {
     audioManager.initialize();
   }
+  function handlePauseKeyDown(event) {
+    const state = gameState.get();
+    if (event.repeat) {
+      return;
+    }
+
+    if (
+      (event.code === "Escape" || event.code === "KeyP") &&
+      (state === GAME_STATES.PLAYING ||
+        state === GAME_STATES.BOSS_INTRO ||
+        state === GAME_STATES.PAUSED)
+    ) {
+      event.preventDefault();
+      if (state === GAME_STATES.PAUSED) {
+        resumeGame();
+      } else {
+        pauseGame();
+      }
+      return;
+    }
+
+    if (event.code !== "Escape") {
+      return;
+    }
+    if (state === GAME_STATES.AUDIO_SETTINGS) {
+      event.preventDefault();
+      returnFromAudioSettings();
+    } else if (state === GAME_STATES.ABOUT || state === GAME_STATES.LEVEL_SELECT) {
+      event.preventDefault();
+      gameState.transition(GAME_STATES.TITLE);
+    }
+  }
   function handleButtonClick(event) {
     if (event.target instanceof HTMLButtonElement) {
       audioManager.playEffect("button");
@@ -546,6 +714,7 @@ export function initializeGame({ canvas, screenContainer }) {
   }
 
   window.addEventListener("keydown", player.handleKeyDown);
+  window.addEventListener("keydown", handlePauseKeyDown);
   function handleInteractionKeyDown(event) {
     if (
       event.code !== "KeyE" ||
@@ -586,6 +755,15 @@ export function initializeGame({ canvas, screenContainer }) {
       player.update(deltaSeconds, collisionSurfaces);
       camera.follow(player.state, deltaSeconds);
       elapsedSeconds += deltaSeconds;
+      if (checkpointNotice) {
+        checkpointNotice.remaining = Math.max(
+          0,
+          checkpointNotice.remaining - deltaSeconds,
+        );
+        if (checkpointNotice.remaining === 0) {
+          checkpointNotice = null;
+        }
+      }
       interactiveEnvironment.update(player.state);
       collectibles.update(deltaSeconds, player.state, elapsedSeconds);
       powerUps.update(deltaSeconds, player.state);
@@ -715,6 +893,7 @@ export function initializeGame({ canvas, screenContainer }) {
     destroy() {
       stopAnimationLoop();
       window.removeEventListener("keydown", player.handleKeyDown);
+      window.removeEventListener("keydown", handlePauseKeyDown);
       window.removeEventListener("keydown", handleInteractionKeyDown);
       window.removeEventListener("keyup", player.handleKeyUp);
       window.removeEventListener("blur", player.clearKeys);

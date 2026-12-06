@@ -44,7 +44,8 @@ a {
 }
 
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+input:focus-visible {
   outline: 3px solid var(--color-gold-light);
   outline-offset: 4px;
 }

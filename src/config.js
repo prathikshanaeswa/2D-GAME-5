@@ -11,6 +11,7 @@ export const GRID_ROWS = LOGICAL_HEIGHT / GRID_CELL_SIZE;
 export const GAME_STATES = Object.freeze({
   TITLE: "title",
   PLAYING: "playing",
+  PAUSED: "paused",
   BOSS_INTRO: "boss-intro",
   BOSS_REWARD: "boss-reward",
   GAME_OVER: "game-over",
@@ -18,6 +19,7 @@ export const GAME_STATES = Object.freeze({
   VICTORY: "victory",
   LEVEL_SELECT: "level-select",
   AUDIO_SETTINGS: "audio-settings",
+  ABOUT: "about",
 });
 
 export const PLAYER_CONFIG = Object.freeze({
