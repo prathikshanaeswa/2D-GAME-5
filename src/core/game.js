@@ -725,6 +725,11 @@ export function initializeGame({ canvas, screenContainer }) {
       if (persistenceNoticeTimer !== null) {
         window.clearTimeout(persistenceNoticeTimer);
       }
+      persistenceNoticeTimer = null;
+      persistenceNoticeQueue.length = 0;
+      activePersistenceNotice = null;
+      persistenceNotice.textContent = "";
+      persistenceNotice.hidden = true;
       persistenceNotice.remove();
       unsubscribe();
       canvasRenderer.destroy();
