@@ -1,5 +1,6 @@
 import { GAME_STATES } from "../config.js";
 import { LEVELS } from "../core/levelData.js";
+import { getLevelDifficulty } from "../entities/enemyConfig.js";
 
 function createElement(tagName, className, text) {
   const element = document.createElement(tagName);
@@ -124,11 +125,12 @@ function createLevelSelectScreen({
       createElement("span", "level-card-name", level.name),
     );
 
+    const difficulty = getLevelDifficulty(level.id).tier;
     const status = completed
-      ? `Completed${progress.bestScores[level.id] !== undefined ? ` · Best ${progress.bestScores[level.id]}` : ""}`
+      ? `Completed · ${difficulty}${progress.bestScores[level.id] !== undefined ? ` · Best ${progress.bestScores[level.id]}` : ""}`
       : unlocked
-        ? "Unlocked"
-        : "Locked";
+        ? `Unlocked · ${difficulty}`
+        : `Locked · ${difficulty}`;
     card.append(createElement("span", "level-card-status", status));
 
     if (unlocked) {
@@ -212,7 +214,13 @@ function createPlaceholderScreen(onReturnToTitle, level) {
       "Move across the world, collect coins and gems, avoid patrolling enemies, and attack with J or X when they get close.",
     ),
   );
-  copy.append(createElement("span", "placeholder-tag", "Environment test"));
+  copy.append(
+    createElement(
+      "span",
+      "placeholder-tag",
+      `${getLevelDifficulty(level.id).tier} · Environment test`,
+    ),
+  );
 
   const action = createElement("div", "screen-action");
   action.append(

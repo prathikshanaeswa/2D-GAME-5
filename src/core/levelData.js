@@ -1,3 +1,31 @@
+function createFastEnemy(id, x, leftBoundary, rightBoundary, speed) {
+  return {
+    id,
+    type: "fast",
+    x,
+    y: 436,
+    width: 34,
+    height: 36,
+    leftBoundary,
+    rightBoundary,
+    speed,
+  };
+}
+
+function createHeavyEnemy(id, x, leftBoundary, rightBoundary, speed) {
+  return {
+    id,
+    type: "heavy",
+    x,
+    y: 428,
+    width: 44,
+    height: 44,
+    leftBoundary,
+    rightBoundary,
+    speed,
+  };
+}
+
 export const LEVELS = Object.freeze([
   {
     id: 1, name: "Beginner Valley", theme: "grassland", worldWidth: 1440,
@@ -36,7 +64,7 @@ export const LEVELS = Object.freeze([
       { x: 1160, y: 360, width: 170, height: 16, type: "wood" },
     ],
     collectibles: [{id:"l3-c1",type:"coin",x:230,y:315},{id:"l3-g1",type:"gem",x:465,y:255},{id:"l3-c2",type:"coin",x:725,y:335},{id:"l3-g2",type:"gem",x:985,y:265},{id:"l3-b1",type:"bonus",x:1245,y:325}],
-    enemies: [{id:"l3-f1",type:"flyer",x:520,y:230,width:42,height:28,leftBoundary:470,rightBoundary:730,speed:68,baseY:230},{id:"l3-f2",type:"flyer",x:1320,y:220,width:42,height:28,leftBoundary:1260,rightBoundary:1500,speed:72,baseY:220}],
+    enemies: [{id:"l3-f1",type:"flyer",x:520,y:230,width:42,height:28,leftBoundary:470,rightBoundary:730,speed:68,baseY:230},createFastEnemy("l3-e2",1320,1260,1500,52)],
   },
   {
     id: 4, name: "Wooden Bridge", theme: "bridge", worldWidth: 1800,
@@ -51,7 +79,7 @@ export const LEVELS = Object.freeze([
       { x: 1450, y: 390, width: 180, height: 16, type: "wood" },
     ],
     collectibles: [{id:"l4-c1",type:"coin",x:240,y:355},{id:"l4-g1",type:"gem",x:505,y:325},{id:"l4-c2",type:"coin",x:750,y:275},{id:"l4-g2",type:"gem",x:1010,y:345},{id:"l4-b1",type:"bonus",x:1275,y:295}],
-    enemies: [{id:"l4-w1",type:"walker",x:700,y:436,width:36,height:36,leftBoundary:650,rightBoundary:820,speed:52},{id:"l4-f1",type:"flyer",x:1050,y:220,width:42,height:28,leftBoundary:980,rightBoundary:1260,speed:76,baseY:220}],
+    enemies: [{id:"l4-w1",type:"walker",x:700,y:436,width:36,height:36,leftBoundary:650,rightBoundary:820,speed:52},{id:"l4-f1",type:"flyer",x:1050,y:220,width:42,height:28,leftBoundary:980,rightBoundary:1260,speed:76,baseY:220},createFastEnemy("l4-e3",1510,1420,1640,56)],
   },
   {
     id: 5, name: "Crystal Cavern", theme: "crystal", worldWidth: 1800,
@@ -66,7 +94,7 @@ export const LEVELS = Object.freeze([
       { x: 1320, y: 350, width: 150, height: 16, type: "crystal" },
     ],
     collectibles: [{id:"l5-g1",type:"gem",x:235,y:325},{id:"l5-c1",type:"coin",x:455,y:265},{id:"l5-b1",type:"bonus",x:690,y:345},{id:"l5-g2",type:"gem",x:925,y:285},{id:"l5-b2",type:"bonus",x:1155,y:235},{id:"l5-g3",type:"gem",x:1395,y:315}],
-    enemies: [{id:"l5-w1",type:"walker",x:580,y:436,width:36,height:36,leftBoundary:530,rightBoundary:700,speed:58},{id:"l5-f1",type:"flyer",x:820,y:210,width:42,height:28,leftBoundary:760,rightBoundary:1020,speed:82,baseY:210},{id:"l5-w2",type:"walker",x:1450,y:436,width:36,height:36,leftBoundary:1400,rightBoundary:1580,speed:62}],
+    enemies: [{id:"l5-w1",type:"walker",x:580,y:436,width:36,height:36,leftBoundary:530,rightBoundary:700,speed:58},{id:"l5-f1",type:"flyer",x:820,y:210,width:42,height:28,leftBoundary:760,rightBoundary:1020,speed:82,baseY:210},createHeavyEnemy("l5-h2",1450,1390,1600,48)],
   },
   {
     id: 6, name: "Sky Platforms", theme: "sky", worldWidth: 1920,
@@ -82,7 +110,7 @@ export const LEVELS = Object.freeze([
       { x: 1600, y: 330, width: 180, height: 16, type: "stone" },
     ],
     collectibles: [{id:"l6-c1",type:"coin",x:255,y:355},{id:"l6-g1",type:"gem",x:495,y:275},{id:"l6-b1",type:"bonus",x:730,y:215},{id:"l6-g2",type:"gem",x:975,y:295},{id:"l6-b2",type:"bonus",x:1215,y:225},{id:"l6-g3",type:"gem",x:1450,y:165}],
-    enemies: [{id:"l6-f1",type:"flyer",x:700,y:150,width:42,height:28,leftBoundary:620,rightBoundary:900,speed:88,baseY:150},{id:"l6-f2",type:"flyer",x:1120,y:180,width:42,height:28,leftBoundary:1060,rightBoundary:1320,speed:92,baseY:180},{id:"l6-f3",type:"flyer",x:1500,y:240,width:42,height:28,leftBoundary:1420,rightBoundary:1700,speed:96,baseY:240}],
+    enemies: [{id:"l6-f1",type:"flyer",x:700,y:150,width:42,height:28,leftBoundary:620,rightBoundary:900,speed:88,baseY:150},{id:"l6-f2",type:"flyer",x:1120,y:180,width:42,height:28,leftBoundary:1060,rightBoundary:1320,speed:92,baseY:180},{id:"l6-f3",type:"flyer",x:1500,y:240,width:42,height:28,leftBoundary:1420,rightBoundary:1700,speed:96,baseY:240},createHeavyEnemy("l6-h4",950,850,1080,44)],
   },
   {
     id: 7, name: "Dangerous Hills", theme: "hills", worldWidth: 1920,
@@ -98,7 +126,7 @@ export const LEVELS = Object.freeze([
       { x: 1620, y: 280, width: 180, height: 16, type: "stone" },
     ],
     collectibles: [{id:"l7-c1",type:"coin",x:225,y:325},{id:"l7-g1",type:"gem",x:465,y:265},{id:"l7-b1",type:"bonus",x:710,y:345},{id:"l7-g2",type:"gem",x:965,y:285},{id:"l7-b2",type:"bonus",x:1210,y:225},{id:"l7-g3",type:"gem",x:1455,y:305},{id:"l7-b3",type:"bonus",x:1710,y:245}],
-    enemies: [{id:"l7-w1",type:"walker",x:430,y:436,width:36,height:36,leftBoundary:350,rightBoundary:530,speed:64},{id:"l7-f1",type:"flyer",x:780,y:220,width:42,height:28,leftBoundary:730,rightBoundary:980,speed:92,baseY:220},{id:"l7-w2",type:"walker",x:1180,y:436,width:36,height:36,leftBoundary:1120,rightBoundary:1320,speed:68},{id:"l7-f2",type:"flyer",x:1450,y:190,width:42,height:28,leftBoundary:1380,rightBoundary:1640,speed:96,baseY:190}],
+    enemies: [createHeavyEnemy("l7-h1",430,350,550,48),{id:"l7-f1",type:"flyer",x:780,y:220,width:42,height:28,leftBoundary:730,rightBoundary:980,speed:92,baseY:220},createFastEnemy("l7-e2",1180,1120,1320,58),{id:"l7-f2",type:"flyer",x:1450,y:190,width:42,height:28,leftBoundary:1380,rightBoundary:1640,speed:96,baseY:190}],
   },
   {
     id: 8, name: "Ancient Ruins", theme: "ruins", worldWidth: 1920,
@@ -114,7 +142,7 @@ export const LEVELS = Object.freeze([
       { x: 1610, y: 350, width: 180, height: 16, type: "stone" },
     ],
     collectibles: [{id:"l8-c1",type:"coin",x:230,y:365},{id:"l8-b1",type:"bonus",x:475,y:305},{id:"l8-g1",type:"gem",x:715,y:245},{id:"l8-g2",type:"gem",x:960,y:335},{id:"l8-b2",type:"bonus",x:1210,y:265},{id:"l8-c2",type:"coin",x:1445,y:205},{id:"l8-b3",type:"bonus",x:1700,y:315}],
-    enemies: [{id:"l8-w1",type:"walker",x:330,y:436,width:36,height:36,leftBoundary:290,rightBoundary:470,speed:68},{id:"l8-f1",type:"flyer",x:760,y:200,width:42,height:28,leftBoundary:690,rightBoundary:950,speed:98,baseY:200},{id:"l8-w2",type:"walker",x:1290,y:436,width:36,height:36,leftBoundary:1220,rightBoundary:1480,speed:72},{id:"l8-f2",type:"flyer",x:1580,y:220,width:42,height:28,leftBoundary:1520,rightBoundary:1760,speed:102,baseY:220}],
+    enemies: [createFastEnemy("l8-e1",330,290,480,62),{id:"l8-f1",type:"flyer",x:760,y:200,width:42,height:28,leftBoundary:690,rightBoundary:950,speed:98,baseY:200},createHeavyEnemy("l8-h2",1290,1220,1480,50),{id:"l8-f2",type:"flyer",x:1580,y:220,width:42,height:28,leftBoundary:1520,rightBoundary:1760,speed:102,baseY:220}],
   },
   {
     id: 9, name: "Final Ascent", theme: "mountain", worldWidth: 1920,
@@ -131,7 +159,7 @@ export const LEVELS = Object.freeze([
       { x: 1720, y: 300, width: 160, height: 16, type: "stone" },
     ],
     collectibles: [{id:"l9-g1",type:"gem",x:225,y:355},{id:"l9-b1",type:"bonus",x:445,y:295},{id:"l9-g2",type:"gem",x:665,y:235},{id:"l9-b2",type:"bonus",x:885,y:175},{id:"l9-g3",type:"gem",x:1110,y:255},{id:"l9-b3",type:"bonus",x:1350,y:195},{id:"l9-b4",type:"bonus",x:1580,y:135}],
-    enemies: [{id:"l9-f1",type:"flyer",x:500,y:200,width:42,height:28,leftBoundary:430,rightBoundary:700,speed:104,baseY:200},{id:"l9-w1",type:"walker",x:820,y:436,width:36,height:36,leftBoundary:760,rightBoundary:970,speed:76},{id:"l9-f2",type:"flyer",x:1060,y:180,width:42,height:28,leftBoundary:1000,rightBoundary:1280,speed:108,baseY:180},{id:"l9-f3",type:"flyer",x:1450,y:140,width:42,height:28,leftBoundary:1380,rightBoundary:1680,speed:112,baseY:140}],
+    enemies: [{id:"l9-f1",type:"flyer",x:500,y:200,width:42,height:28,leftBoundary:430,rightBoundary:700,speed:104,baseY:200},createHeavyEnemy("l9-h1",820,760,970,52),{id:"l9-f2",type:"flyer",x:1060,y:180,width:42,height:28,leftBoundary:1000,rightBoundary:1280,speed:108,baseY:180},{id:"l9-f3",type:"flyer",x:1450,y:140,width:42,height:28,leftBoundary:1380,rightBoundary:1680,speed:112,baseY:140},createFastEnemy("l9-e5",1650,1600,1790,68)],
   },
   {
     id: 10, name: "Ultimate Challenge", theme: "final", worldWidth: 1920,
@@ -149,6 +177,6 @@ export const LEVELS = Object.freeze([
       { x: 1740, y: 360, width: 130, height: 16, type: "crystal" },
     ],
     collectibles: [{id:"l10-b1",type:"bonus",x:210,y:345},{id:"l10-g1",type:"gem",x:410,y:285},{id:"l10-b2",type:"bonus",x:610,y:225},{id:"l10-g2",type:"gem",x:810,y:165},{id:"l10-b3",type:"bonus",x:1010,y:245},{id:"l10-g3",type:"gem",x:1210,y:185},{id:"l10-b4",type:"bonus",x:1410,y:125},{id:"l10-g4",type:"gem",x:1610,y:205},{id:"l10-b5",type:"bonus",x:1805,y:325}],
-    enemies: [{id:"l10-w1",type:"walker",x:390,y:436,width:36,height:36,leftBoundary:340,rightBoundary:520,speed:82},{id:"l10-f1",type:"flyer",x:650,y:180,width:42,height:28,leftBoundary:590,rightBoundary:850,speed:118,baseY:180},{id:"l10-w2",type:"walker",x:980,y:436,width:36,height:36,leftBoundary:920,rightBoundary:1120,speed:86},{id:"l10-f2",type:"flyer",x:1250,y:150,width:42,height:28,leftBoundary:1180,rightBoundary:1480,speed:122,baseY:150},{id:"l10-f3",type:"flyer",x:1580,y:210,width:42,height:28,leftBoundary:1520,rightBoundary:1780,speed:126,baseY:210}],
+    enemies: [createFastEnemy("l10-e1",390,340,520,72),{id:"l10-f1",type:"flyer",x:650,y:180,width:42,height:28,leftBoundary:590,rightBoundary:850,speed:118,baseY:180},createHeavyEnemy("l10-h2",980,920,1120,54),{id:"l10-f2",type:"flyer",x:1250,y:150,width:42,height:28,leftBoundary:1180,rightBoundary:1480,speed:122,baseY:150},{id:"l10-f3",type:"flyer",x:1580,y:210,width:42,height:28,leftBoundary:1520,rightBoundary:1780,speed:126,baseY:210}],
   },
 ]);
