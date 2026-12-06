@@ -53,4 +53,4 @@ The repository does not provide a dedicated automated test runner. A complete ca
 ## Git commits
 
 - Feature: `745d5eda6cd8b4c3ea82c2a63f049c829219201a` — `feat: add moving platforms and interactive environment system`
-- Documentation: pending commit; recorded in the follow-up documentation commit.
+- Documentation: `53727e0b23fe12051720b1f5f89d3470d9b51c56` — `docs: add phase 18 implementation and testing documentation`
